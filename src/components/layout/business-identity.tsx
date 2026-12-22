@@ -2,7 +2,7 @@ import type { Business } from "@/lib/data/types";
 import { initials } from "@/lib/navigation";
 
 /** Shows which business the signed-in person is working in. */
-export function BusinessIdentity({ business }: { business: Business }) {
+export function BusinessIdentity({ business, isDemo }: { business: Business; isDemo: boolean }) {
   return (
     <div className="flex items-center gap-3 rounded-md border border-sidebar-border bg-sidebar-accent/60 p-2 group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:p-0">
       <div
@@ -15,7 +15,9 @@ export function BusinessIdentity({ business }: { business: Business }) {
         <p className="truncate text-sm font-medium text-sidebar-accent-foreground">
           {business.name}
         </p>
-        <p className="truncate text-xs text-sidebar-foreground">Demo business</p>
+        <p className="truncate text-xs text-sidebar-foreground">
+          {isDemo ? "Demo business" : business.trade || "Your business"}
+        </p>
       </div>
     </div>
   );

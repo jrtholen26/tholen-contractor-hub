@@ -1,11 +1,13 @@
 import { CalendarClock, MapPin, User } from "lucide-react";
 
+import { EmptyState } from "@/components/common/empty-state";
 import { Panel } from "@/components/common/panel";
 import type { UpcomingWork } from "@/lib/data/types";
 
 export function UpcomingWorkPanel({ items }: { items: UpcomingWork[] }) {
   return (
     <Panel title="Upcoming work" description="Next visits on the calendar">
+      {items.length === 0 ? <EmptyState>Nothing scheduled yet.</EmptyState> : null}
       <ul className="divide-y divide-border">
         {items.map((item) => (
           <li key={item.id} className="px-4 py-3 sm:px-5">

@@ -1,6 +1,7 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 
+import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/common/page-header";
 import { Panel } from "@/components/common/panel";
 import { RouteError, RouteNotFound } from "@/components/common/route-states";
@@ -12,9 +13,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { customersQuery } from "@/lib/data/queries";
+import { customersQuery, workspaceQuery } from "@/lib/data/queries";
 
-export const Route = createFileRoute("/customers")({
+export const Route = createFileRoute("/_authenticated/_business/customers")({
   head: () => ({
     meta: [
       { title: "Customers — Tholen Contractor Hub" },
@@ -25,21 +26,29 @@ export const Route = createFileRoute("/customers")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(customersQuery),
+  loader: ({ context }) =>
+    context.queryClient.ensureQueryData(customersQuery(context.membership.businessId)),
   component: CustomersPage,
   errorComponent: RouteError,
   notFoundComponent: RouteNotFound,
 });
 
 function CustomersPage() {
-  const { data: customers } = useSuspenseQuery(customersQuery);
+  const { membership } = Route.useRouteContext();
+  const { data: customers } = useSuspenseQuery(customersQuery(membership.businessId));
+  const { data: workspace } = useSuspenseQuery(workspaceQuery(membership.businessId));
   return (
     <>
       <PageHeader
         title="Customers"
-        description="Read-only list of fictional demonstration customers. Adding and editing customers is not built yet."
+        description={
+          workspace.isDemo
+            ? "Read-only list of fictional demonstration customers. Adding and editing customers is not built yet."
+            : "Customers of your business. Adding and editing customers is not built yet."
+        }
       />
       <Panel>
+        {customers.length === 0 ? <EmptyState>No customers yet.</EmptyState> : (
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
@@ -73,6 +82,7 @@ function CustomersPage() {
             ))}
           </TableBody>
         </Table>
+        )}
       </Panel>
     </>
   );

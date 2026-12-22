@@ -3,7 +3,7 @@ import { CalendarDays } from "lucide-react";
 
 import { PlaceholderPage } from "@/components/common/placeholder-page";
 
-export const Route = createFileRoute("/schedule")({
+export const Route = createFileRoute("/_authenticated/_business/schedule")({
   head: () => ({
     meta: [
       { title: "Schedule — Tholen Contractor Hub" },

@@ -1,7 +1,13 @@
-// Domain types shared by the UI and the data layer. They describe the shape the
-// database is expected to return once it exists; every record belongs to one business.
+// Domain types shared by the UI and the data layer; every record belongs to one business.
 
-export type JobStatus = "scheduled" | "in_progress" | "completed" | "on_hold";
+export type JobStatus =
+  | "new"
+  | "quoted"
+  | "scheduled"
+  | "in_progress"
+  | "on_hold"
+  | "completed"
+  | "cancelled";
 
 export interface Business {
   id: string;
@@ -22,6 +28,8 @@ export interface CurrentUser {
 export interface Workspace {
   business: Business;
   user: CurrentUser;
+  /** True only for the designated demonstration business, whose records are fictional. */
+  isDemo: boolean;
 }
 
 export interface Job {
@@ -48,7 +56,7 @@ export interface Employee {
   name: string;
   role: string;
   phone: string;
-  status: "On site" | "Available" | "Off today";
+  status: string;
 }
 
 export interface ActivityItem {

@@ -31,8 +31,11 @@ use the editor.
 
 ## Project rules
 
-- Screens read records only through `src/lib/data/queries.ts` → `repository.ts`; only `repository.ts` imports `demo-data.ts`. Why: swapping demo data for database queries must touch one module.
-- `__root.tsx` wraps every page in `AppShell` except paths under `/auth`, which use `AuthLayout`. Why: one persistent sidebar/header without a second route claiming `/`.
+- Screens read records only through `src/lib/data/queries.ts` → `repository.ts` → server functions in `business.functions.ts`, whose logic lives in `business.server.ts`; only `business.server.ts` imports `demo-data.ts`. Why: one data seam, and demo records never ship to the browser.
+- Every server function uses `requireSupabaseAuth` and the caller's own database client (never the service role), and confirms an active membership for any business ID it is given; `attachSupabaseAuth` in `src/start.ts` sends the bearer token. Why: the server must act as the signed-in person and never trust a business ID from the browser.
+- Demo records are served only for the business named by the server setting `DEMO_BUSINESS_ID`, and only to its active members. Why: fictional data must never reach a real customer's account.
+- Business pages live under `src/routes/_authenticated/_business/` (the dashboard is its `index.tsx`; there is no top-level `index.tsx`): `_authenticated` requires a session, `_business` requires an active membership and renders `AppShell`. Sign-in screens under `/auth`, `/reset-password`, onboarding and the business picker use `AuthLayout`. Why: one gate per requirement, and exactly one route claims `/`.
+- `__root.tsx` holds the only `onAuthStateChange` listener; sign-out goes through `useSignOut`. Why: competing listeners thrash the router and leak cached business data.
 - Dark-only theme: palette tokens live on `:root` in `src/styles.css`; no light theme or `.dark` block. Why: the product spec fixes a single dark palette.
 - Shared UI goes in `src/components/{common,layout,dashboard}`; route files only compose them. Why: the spec asks for reusable components and a modular structure.
 - SECURITY DEFINER authorization helpers live in the `private` schema and take no user id (they answer for `auth.uid()` only); `public` holds only SECURITY INVOKER entry points such as `register_business`. Why: the Data API exposes `public`, and RLS policies must consult memberships without recursion.

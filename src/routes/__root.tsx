@@ -2,7 +2,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
   Link,
-  useRouterState,
   createRootRouteWithContext,
   useRouter,
   HeadContent,
@@ -11,9 +10,9 @@ import {
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 
-import { AppShell } from "@/components/layout/app-shell";
 import { Toaster } from "@/components/ui/sonner";
-import { workspaceQuery } from "@/lib/data/queries";
+import { supabase } from "@/integrations/supabase/client";
+import { clearPasswordRecovery, markPasswordRecovery } from "@/lib/auth/recovery";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -115,7 +114,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
     ],
   }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(workspaceQuery),
   shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: NotFoundComponent,
@@ -138,21 +136,28 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
-  // Sign-in screens use their own layout (AuthLayout); every other page sits in the app shell.
-  const isAuthScreen = useRouterState({
-    select: (state) => state.location.pathname.startsWith("/auth"),
-  });
+  const router = useRouter();
+
+  // The one place that reacts to sign-in, sign-out and account changes: the page gates re-run,
+  // and cached business data is dropped on sign-out (also when a session expires or is revoked).
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") markPasswordRecovery();
+      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
+      if (event === "SIGNED_OUT") {
+        queryClient.clear();
+        clearPasswordRecovery();
+      }
+      void router.invalidate();
+      if (event !== "SIGNED_OUT") void queryClient.invalidateQueries();
+    });
+    return () => data.subscription.unsubscribe();
+  }, [router, queryClient]);
 
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      {isAuthScreen ? (
-        <Outlet />
-      ) : (
-        <AppShell>
-          <Outlet />
-        </AppShell>
-      )}
+      <Outlet />
       <Toaster />
     </QueryClientProvider>
   );

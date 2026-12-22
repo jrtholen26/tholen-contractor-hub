@@ -11,7 +11,7 @@ import { KpiCard } from "@/components/dashboard/kpi-card";
 import { UpcomingWorkPanel } from "@/components/dashboard/upcoming-work-panel";
 import { dashboardQuery, workspaceQuery } from "@/lib/data/queries";
 
-export const Route = createFileRoute("/")({
+export const Route = createFileRoute("/_authenticated/_business/")({
   head: () => ({
     meta: [
       { title: "Dashboard — Tholen Contractor Hub" },
@@ -22,22 +22,28 @@ export const Route = createFileRoute("/")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(dashboardQuery),
+  loader: ({ context }) =>
+    context.queryClient.ensureQueryData(dashboardQuery(context.membership.businessId)),
   component: DashboardPage,
   errorComponent: RouteError,
   notFoundComponent: RouteNotFound,
 });
 
 function DashboardPage() {
-  const { data } = useSuspenseQuery(dashboardQuery);
-  const { data: workspace } = useSuspenseQuery(workspaceQuery);
+  const { membership } = Route.useRouteContext();
+  const { data } = useSuspenseQuery(dashboardQuery(membership.businessId));
+  const { data: workspace } = useSuspenseQuery(workspaceQuery(membership.businessId));
   const { summary } = data;
 
   return (
     <>
       <PageHeader
         title="Dashboard"
-        description={`Overview of work at ${workspace.business.name}. All figures are fictional demonstration data.`}
+        description={
+          workspace.isDemo
+            ? `Overview of work at ${workspace.business.name}. All figures are fictional demonstration data.`
+            : `Overview of work at ${workspace.business.name}.`
+        }
       />
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">

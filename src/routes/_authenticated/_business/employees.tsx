@@ -13,10 +13,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { employeesQuery } from "@/lib/data/queries";
-import type { Employee } from "@/lib/data/types";
+import { employeesQuery, workspaceQuery } from "@/lib/data/queries";
 
-export const Route = createFileRoute("/employees")({
+export const Route = createFileRoute("/_authenticated/_business/employees")({
   head: () => ({
     meta: [
       { title: "Employees — Tholen Contractor Hub" },
@@ -27,25 +26,36 @@ export const Route = createFileRoute("/employees")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(employeesQuery),
+  loader: ({ context }) =>
+    context.queryClient.ensureQueryData(employeesQuery(context.membership.businessId)),
   component: EmployeesPage,
   errorComponent: RouteError,
   notFoundComponent: RouteNotFound,
 });
 
-const statusClass: Record<Employee["status"], string> = {
+const neutral = "border-border bg-muted text-muted-foreground";
+const statusClass: Record<string, string> = {
   "On site": "border-warning/40 bg-warning/10 text-warning",
   Available: "border-success/40 bg-success/10 text-success",
-  "Off today": "border-border bg-muted text-muted-foreground",
+  "Off today": neutral,
+  Active: "border-success/40 bg-success/10 text-success",
+  Invited: "border-primary/40 bg-primary/10 text-primary",
+  Inactive: neutral,
 };
 
 function EmployeesPage() {
-  const { data: employees } = useSuspenseQuery(employeesQuery);
+  const { membership } = Route.useRouteContext();
+  const { data: employees } = useSuspenseQuery(employeesQuery(membership.businessId));
+  const { data: workspace } = useSuspenseQuery(workspaceQuery(membership.businessId));
   return (
     <>
       <PageHeader
         title="Employees"
-        description="Read-only list of fictional demonstration employees. Adding and editing employees is not built yet."
+        description={
+          workspace.isDemo
+            ? "Read-only list of fictional demonstration employees. Adding and editing employees is not built yet."
+            : "People in your business. Adding and editing employees is not built yet."
+        }
       />
       <Panel>
         <Table>
@@ -54,7 +64,7 @@ function EmployeesPage() {
               <TableHead className="pl-4 sm:pl-5">Name</TableHead>
               <TableHead className="hidden sm:table-cell">Role</TableHead>
               <TableHead className="hidden md:table-cell">Phone</TableHead>
-              <TableHead className="pr-5 text-right">Today</TableHead>
+              <TableHead className="pr-5 text-right">{workspace.isDemo ? "Today" : "Status"}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -71,7 +81,7 @@ function EmployeesPage() {
                   {employee.phone}
                 </TableCell>
                 <TableCell className="pr-5 text-right">
-                  <Pill className={statusClass[employee.status]}>{employee.status}</Pill>
+                  <Pill className={statusClass[employee.status] ?? neutral}>{employee.status}</Pill>
                 </TableCell>
               </TableRow>
             ))}

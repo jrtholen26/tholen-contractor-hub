@@ -9,92 +9,172 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
-import { Route as AuthRouteImport } from './routes/auth'
-import { Route as CustomersRouteImport } from './routes/customers'
-import { Route as EmployeesRouteImport } from './routes/employees'
-import { Route as JobsRouteImport } from './routes/jobs'
-import { Route as ReportsRouteImport } from './routes/reports'
-import { Route as ScheduleRouteImport } from './routes/schedule'
-import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as AuthRouteRouteImport } from './routes/auth/route'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as AuthenticatedBusinessRouteRouteImport } from './routes/_authenticated/_business/route'
+import { Route as AuthenticatedOnboardingRouteImport } from './routes/_authenticated/onboarding'
+import { Route as AuthenticatedSelectBusinessRouteImport } from './routes/_authenticated/select-business'
+import { Route as AuthIndexRouteImport } from './routes/auth/index'
+import { Route as AuthForgotPasswordRouteImport } from './routes/auth/forgot-password'
+import { Route as AuthRegisterRouteImport } from './routes/auth/register'
+import { Route as AuthenticatedBusinessIndexRouteImport } from './routes/_authenticated/_business/index'
+import { Route as AuthenticatedBusinessCustomersRouteImport } from './routes/_authenticated/_business/customers'
+import { Route as AuthenticatedBusinessEmployeesRouteImport } from './routes/_authenticated/_business/employees'
+import { Route as AuthenticatedBusinessJobsRouteImport } from './routes/_authenticated/_business/jobs'
+import { Route as AuthenticatedBusinessReportsRouteImport } from './routes/_authenticated/_business/reports'
+import { Route as AuthenticatedBusinessScheduleRouteImport } from './routes/_authenticated/_business/schedule'
+import { Route as AuthenticatedBusinessSettingsRouteImport } from './routes/_authenticated/_business/settings'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
+  id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthRoute = AuthRouteImport.update({
+const AuthRouteRoute = AuthRouteRouteImport.update({
   id: '/auth',
   path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
-const CustomersRoute = CustomersRouteImport.update({
-  id: '/customers',
-  path: '/customers',
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
-const EmployeesRoute = EmployeesRouteImport.update({
-  id: '/employees',
-  path: '/employees',
-  getParentRoute: () => rootRouteImport,
+const AuthenticatedBusinessRouteRoute =
+  AuthenticatedBusinessRouteRouteImport.update({
+    id: '/_business',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedOnboardingRoute = AuthenticatedOnboardingRouteImport.update({
+  id: '/onboarding',
+  path: '/onboarding',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const JobsRoute = JobsRouteImport.update({
-  id: '/jobs',
-  path: '/jobs',
-  getParentRoute: () => rootRouteImport,
+const AuthenticatedSelectBusinessRoute =
+  AuthenticatedSelectBusinessRouteImport.update({
+    id: '/select-business',
+    path: '/select-business',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthIndexRoute = AuthIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AuthRouteRoute,
 } as any)
-const ReportsRoute = ReportsRouteImport.update({
-  id: '/reports',
-  path: '/reports',
-  getParentRoute: () => rootRouteImport,
+const AuthForgotPasswordRoute = AuthForgotPasswordRouteImport.update({
+  id: '/forgot-password',
+  path: '/forgot-password',
+  getParentRoute: () => AuthRouteRoute,
 } as any)
-const ScheduleRoute = ScheduleRouteImport.update({
-  id: '/schedule',
-  path: '/schedule',
-  getParentRoute: () => rootRouteImport,
+const AuthRegisterRoute = AuthRegisterRouteImport.update({
+  id: '/register',
+  path: '/register',
+  getParentRoute: () => AuthRouteRoute,
 } as any)
-const SettingsRoute = SettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
-  getParentRoute: () => rootRouteImport,
-} as any)
+const AuthenticatedBusinessIndexRoute =
+  AuthenticatedBusinessIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedBusinessRouteRoute,
+  } as any)
+const AuthenticatedBusinessCustomersRoute =
+  AuthenticatedBusinessCustomersRouteImport.update({
+    id: '/customers',
+    path: '/customers',
+    getParentRoute: () => AuthenticatedBusinessRouteRoute,
+  } as any)
+const AuthenticatedBusinessEmployeesRoute =
+  AuthenticatedBusinessEmployeesRouteImport.update({
+    id: '/employees',
+    path: '/employees',
+    getParentRoute: () => AuthenticatedBusinessRouteRoute,
+  } as any)
+const AuthenticatedBusinessJobsRoute =
+  AuthenticatedBusinessJobsRouteImport.update({
+    id: '/jobs',
+    path: '/jobs',
+    getParentRoute: () => AuthenticatedBusinessRouteRoute,
+  } as any)
+const AuthenticatedBusinessReportsRoute =
+  AuthenticatedBusinessReportsRouteImport.update({
+    id: '/reports',
+    path: '/reports',
+    getParentRoute: () => AuthenticatedBusinessRouteRoute,
+  } as any)
+const AuthenticatedBusinessScheduleRoute =
+  AuthenticatedBusinessScheduleRouteImport.update({
+    id: '/schedule',
+    path: '/schedule',
+    getParentRoute: () => AuthenticatedBusinessRouteRoute,
+  } as any)
+const AuthenticatedBusinessSettingsRoute =
+  AuthenticatedBusinessSettingsRouteImport.update({
+    id: '/settings',
+    path: '/settings',
+    getParentRoute: () => AuthenticatedBusinessRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
-  '/auth': typeof AuthRoute
-  '/customers': typeof CustomersRoute
-  '/employees': typeof EmployeesRoute
-  '/jobs': typeof JobsRoute
-  '/reports': typeof ReportsRoute
-  '/schedule': typeof ScheduleRoute
-  '/settings': typeof SettingsRoute
+  '/': typeof AuthenticatedBusinessIndexRoute
+  '/auth': typeof AuthRouteRouteWithChildren
+  '/reset-password': typeof ResetPasswordRoute
+  '/onboarding': typeof AuthenticatedOnboardingRoute
+  '/select-business': typeof AuthenticatedSelectBusinessRoute
+  '/auth/forgot-password': typeof AuthForgotPasswordRoute
+  '/auth/register': typeof AuthRegisterRoute
+  '/auth/': typeof AuthIndexRoute
+  '/customers': typeof AuthenticatedBusinessCustomersRoute
+  '/employees': typeof AuthenticatedBusinessEmployeesRoute
+  '/jobs': typeof AuthenticatedBusinessJobsRoute
+  '/reports': typeof AuthenticatedBusinessReportsRoute
+  '/schedule': typeof AuthenticatedBusinessScheduleRoute
+  '/settings': typeof AuthenticatedBusinessSettingsRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
-  '/auth': typeof AuthRoute
-  '/customers': typeof CustomersRoute
-  '/employees': typeof EmployeesRoute
-  '/jobs': typeof JobsRoute
-  '/reports': typeof ReportsRoute
-  '/schedule': typeof ScheduleRoute
-  '/settings': typeof SettingsRoute
+  '/': typeof AuthenticatedBusinessIndexRoute
+  '/reset-password': typeof ResetPasswordRoute
+  '/onboarding': typeof AuthenticatedOnboardingRoute
+  '/select-business': typeof AuthenticatedSelectBusinessRoute
+  '/auth/forgot-password': typeof AuthForgotPasswordRoute
+  '/auth/register': typeof AuthRegisterRoute
+  '/auth': typeof AuthIndexRoute
+  '/customers': typeof AuthenticatedBusinessCustomersRoute
+  '/employees': typeof AuthenticatedBusinessEmployeesRoute
+  '/jobs': typeof AuthenticatedBusinessJobsRoute
+  '/reports': typeof AuthenticatedBusinessReportsRoute
+  '/schedule': typeof AuthenticatedBusinessScheduleRoute
+  '/settings': typeof AuthenticatedBusinessSettingsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
-  '/auth': typeof AuthRoute
-  '/customers': typeof CustomersRoute
-  '/employees': typeof EmployeesRoute
-  '/jobs': typeof JobsRoute
-  '/reports': typeof ReportsRoute
-  '/schedule': typeof ScheduleRoute
-  '/settings': typeof SettingsRoute
+  '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/auth': typeof AuthRouteRouteWithChildren
+  '/reset-password': typeof ResetPasswordRoute
+  '/_authenticated/_business': typeof AuthenticatedBusinessRouteRouteWithChildren
+  '/_authenticated/onboarding': typeof AuthenticatedOnboardingRoute
+  '/_authenticated/select-business': typeof AuthenticatedSelectBusinessRoute
+  '/auth/forgot-password': typeof AuthForgotPasswordRoute
+  '/auth/register': typeof AuthRegisterRoute
+  '/auth/': typeof AuthIndexRoute
+  '/_authenticated/_business/customers': typeof AuthenticatedBusinessCustomersRoute
+  '/_authenticated/_business/employees': typeof AuthenticatedBusinessEmployeesRoute
+  '/_authenticated/_business/jobs': typeof AuthenticatedBusinessJobsRoute
+  '/_authenticated/_business/reports': typeof AuthenticatedBusinessReportsRoute
+  '/_authenticated/_business/schedule': typeof AuthenticatedBusinessScheduleRoute
+  '/_authenticated/_business/settings': typeof AuthenticatedBusinessSettingsRoute
+  '/_authenticated/_business/': typeof AuthenticatedBusinessIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/auth'
+    | '/reset-password'
+    | '/onboarding'
+    | '/select-business'
+    | '/auth/forgot-password'
+    | '/auth/register'
+    | '/auth/'
     | '/customers'
     | '/employees'
     | '/jobs'
@@ -104,6 +184,11 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/reset-password'
+    | '/onboarding'
+    | '/select-business'
+    | '/auth/forgot-password'
+    | '/auth/register'
     | '/auth'
     | '/customers'
     | '/employees'
@@ -113,97 +198,208 @@ export interface FileRouteTypes {
     | '/settings'
   id:
     | '__root__'
-    | '/'
+    | '/_authenticated'
     | '/auth'
-    | '/customers'
-    | '/employees'
-    | '/jobs'
-    | '/reports'
-    | '/schedule'
-    | '/settings'
+    | '/reset-password'
+    | '/_authenticated/_business'
+    | '/_authenticated/onboarding'
+    | '/_authenticated/select-business'
+    | '/auth/forgot-password'
+    | '/auth/register'
+    | '/auth/'
+    | '/_authenticated/_business/customers'
+    | '/_authenticated/_business/employees'
+    | '/_authenticated/_business/jobs'
+    | '/_authenticated/_business/reports'
+    | '/_authenticated/_business/schedule'
+    | '/_authenticated/_business/settings'
+    | '/_authenticated/_business/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
-  AuthRoute: typeof AuthRoute
-  CustomersRoute: typeof CustomersRoute
-  EmployeesRoute: typeof EmployeesRoute
-  JobsRoute: typeof JobsRoute
-  ReportsRoute: typeof ReportsRoute
-  ScheduleRoute: typeof ScheduleRoute
-  SettingsRoute: typeof SettingsRoute
+  AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  AuthRouteRoute: typeof AuthRouteRouteWithChildren
+  ResetPasswordRoute: typeof ResetPasswordRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
       fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+      preLoaderRoute: typeof AuthenticatedRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth': {
       id: '/auth'
       path: '/auth'
       fullPath: '/auth'
-      preLoaderRoute: typeof AuthRouteImport
+      preLoaderRoute: typeof AuthRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/customers': {
-      id: '/customers'
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/_business': {
+      id: '/_authenticated/_business'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedBusinessRouteRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/onboarding': {
+      id: '/_authenticated/onboarding'
+      path: '/onboarding'
+      fullPath: '/onboarding'
+      preLoaderRoute: typeof AuthenticatedOnboardingRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/select-business': {
+      id: '/_authenticated/select-business'
+      path: '/select-business'
+      fullPath: '/select-business'
+      preLoaderRoute: typeof AuthenticatedSelectBusinessRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/auth/': {
+      id: '/auth/'
+      path: '/'
+      fullPath: '/auth/'
+      preLoaderRoute: typeof AuthIndexRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
+    '/auth/forgot-password': {
+      id: '/auth/forgot-password'
+      path: '/forgot-password'
+      fullPath: '/auth/forgot-password'
+      preLoaderRoute: typeof AuthForgotPasswordRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
+    '/auth/register': {
+      id: '/auth/register'
+      path: '/register'
+      fullPath: '/auth/register'
+      preLoaderRoute: typeof AuthRegisterRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
+    '/_authenticated/_business/': {
+      id: '/_authenticated/_business/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedBusinessIndexRouteImport
+      parentRoute: typeof AuthenticatedBusinessRouteRoute
+    }
+    '/_authenticated/_business/customers': {
+      id: '/_authenticated/_business/customers'
       path: '/customers'
       fullPath: '/customers'
-      preLoaderRoute: typeof CustomersRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AuthenticatedBusinessCustomersRouteImport
+      parentRoute: typeof AuthenticatedBusinessRouteRoute
     }
-    '/employees': {
-      id: '/employees'
+    '/_authenticated/_business/employees': {
+      id: '/_authenticated/_business/employees'
       path: '/employees'
       fullPath: '/employees'
-      preLoaderRoute: typeof EmployeesRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AuthenticatedBusinessEmployeesRouteImport
+      parentRoute: typeof AuthenticatedBusinessRouteRoute
     }
-    '/jobs': {
-      id: '/jobs'
+    '/_authenticated/_business/jobs': {
+      id: '/_authenticated/_business/jobs'
       path: '/jobs'
       fullPath: '/jobs'
-      preLoaderRoute: typeof JobsRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AuthenticatedBusinessJobsRouteImport
+      parentRoute: typeof AuthenticatedBusinessRouteRoute
     }
-    '/reports': {
-      id: '/reports'
+    '/_authenticated/_business/reports': {
+      id: '/_authenticated/_business/reports'
       path: '/reports'
       fullPath: '/reports'
-      preLoaderRoute: typeof ReportsRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AuthenticatedBusinessReportsRouteImport
+      parentRoute: typeof AuthenticatedBusinessRouteRoute
     }
-    '/schedule': {
-      id: '/schedule'
+    '/_authenticated/_business/schedule': {
+      id: '/_authenticated/_business/schedule'
       path: '/schedule'
       fullPath: '/schedule'
-      preLoaderRoute: typeof ScheduleRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AuthenticatedBusinessScheduleRouteImport
+      parentRoute: typeof AuthenticatedBusinessRouteRoute
     }
-    '/settings': {
-      id: '/settings'
+    '/_authenticated/_business/settings': {
+      id: '/_authenticated/_business/settings'
       path: '/settings'
       fullPath: '/settings'
-      preLoaderRoute: typeof SettingsRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AuthenticatedBusinessSettingsRouteImport
+      parentRoute: typeof AuthenticatedBusinessRouteRoute
     }
   }
 }
 
+interface AuthenticatedBusinessRouteRouteChildren {
+  AuthenticatedBusinessCustomersRoute: typeof AuthenticatedBusinessCustomersRoute
+  AuthenticatedBusinessEmployeesRoute: typeof AuthenticatedBusinessEmployeesRoute
+  AuthenticatedBusinessJobsRoute: typeof AuthenticatedBusinessJobsRoute
+  AuthenticatedBusinessReportsRoute: typeof AuthenticatedBusinessReportsRoute
+  AuthenticatedBusinessScheduleRoute: typeof AuthenticatedBusinessScheduleRoute
+  AuthenticatedBusinessSettingsRoute: typeof AuthenticatedBusinessSettingsRoute
+  AuthenticatedBusinessIndexRoute: typeof AuthenticatedBusinessIndexRoute
+}
+
+const AuthenticatedBusinessRouteRouteChildren: AuthenticatedBusinessRouteRouteChildren =
+  {
+    AuthenticatedBusinessCustomersRoute: AuthenticatedBusinessCustomersRoute,
+    AuthenticatedBusinessEmployeesRoute: AuthenticatedBusinessEmployeesRoute,
+    AuthenticatedBusinessJobsRoute: AuthenticatedBusinessJobsRoute,
+    AuthenticatedBusinessReportsRoute: AuthenticatedBusinessReportsRoute,
+    AuthenticatedBusinessScheduleRoute: AuthenticatedBusinessScheduleRoute,
+    AuthenticatedBusinessSettingsRoute: AuthenticatedBusinessSettingsRoute,
+    AuthenticatedBusinessIndexRoute: AuthenticatedBusinessIndexRoute,
+  }
+
+const AuthenticatedBusinessRouteRouteWithChildren =
+  AuthenticatedBusinessRouteRoute._addFileChildren(
+    AuthenticatedBusinessRouteRouteChildren,
+  )
+
+interface AuthenticatedRouteRouteChildren {
+  AuthenticatedBusinessRouteRoute: typeof AuthenticatedBusinessRouteRouteWithChildren
+  AuthenticatedOnboardingRoute: typeof AuthenticatedOnboardingRoute
+  AuthenticatedSelectBusinessRoute: typeof AuthenticatedSelectBusinessRoute
+}
+
+const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedBusinessRouteRoute: AuthenticatedBusinessRouteRouteWithChildren,
+  AuthenticatedOnboardingRoute: AuthenticatedOnboardingRoute,
+  AuthenticatedSelectBusinessRoute: AuthenticatedSelectBusinessRoute,
+}
+
+const AuthenticatedRouteRouteWithChildren =
+  AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
+
+interface AuthRouteRouteChildren {
+  AuthForgotPasswordRoute: typeof AuthForgotPasswordRoute
+  AuthRegisterRoute: typeof AuthRegisterRoute
+  AuthIndexRoute: typeof AuthIndexRoute
+}
+
+const AuthRouteRouteChildren: AuthRouteRouteChildren = {
+  AuthForgotPasswordRoute: AuthForgotPasswordRoute,
+  AuthRegisterRoute: AuthRegisterRoute,
+  AuthIndexRoute: AuthIndexRoute,
+}
+
+const AuthRouteRouteWithChildren = AuthRouteRoute._addFileChildren(
+  AuthRouteRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
-  AuthRoute: AuthRoute,
-  CustomersRoute: CustomersRoute,
-  EmployeesRoute: EmployeesRoute,
-  JobsRoute: JobsRoute,
-  ReportsRoute: ReportsRoute,
-  ScheduleRoute: ScheduleRoute,
-  SettingsRoute: SettingsRoute,
+  AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  AuthRouteRoute: AuthRouteRouteWithChildren,
+  ResetPasswordRoute: ResetPasswordRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

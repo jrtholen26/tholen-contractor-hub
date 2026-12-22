@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/common/empty-state";
 import { JobStatusBadge } from "@/components/common/status-badge";
 import {
   Table,
@@ -11,6 +12,7 @@ import type { Job } from "@/lib/data/types";
 
 /** Jobs list used by the dashboard's recent jobs panel and the Jobs page. */
 export function JobsTable({ jobs }: { jobs: Job[] }) {
+  if (jobs.length === 0) return <EmptyState>No jobs yet.</EmptyState>;
   return (
     <Table>
       <TableHeader>

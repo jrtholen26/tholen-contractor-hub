@@ -3,7 +3,7 @@ import { BarChart3 } from "lucide-react";
 
 import { PlaceholderPage } from "@/components/common/placeholder-page";
 
-export const Route = createFileRoute("/reports")({
+export const Route = createFileRoute("/_authenticated/_business/reports")({
   head: () => ({
     meta: [
       { title: "Reports — Tholen Contractor Hub" },

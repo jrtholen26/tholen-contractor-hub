@@ -18,7 +18,7 @@ import { APP_NAME, isActivePath, navItems } from "@/lib/navigation";
 
 import { BusinessIdentity } from "./business-identity";
 
-export function AppSidebar({ business }: { business: Business }) {
+export function AppSidebar({ business, isDemo }: { business: Business; isDemo: boolean }) {
   const { setOpenMobile } = useSidebar();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
 
@@ -63,7 +63,7 @@ export function AppSidebar({ business }: { business: Business }) {
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter className="border-t border-sidebar-border p-3 group-data-[collapsible=icon]:p-2">
-        <BusinessIdentity business={business} />
+        <BusinessIdentity business={business} isDemo={isDemo} />
       </SidebarFooter>
     </Sidebar>
   );

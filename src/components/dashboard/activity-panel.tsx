@@ -1,9 +1,11 @@
+import { EmptyState } from "@/components/common/empty-state";
 import { Panel } from "@/components/common/panel";
 import type { ActivityItem } from "@/lib/data/types";
 
 export function ActivityPanel({ items }: { items: ActivityItem[] }) {
   return (
     <Panel title="Recent activity" description="Latest changes across the business">
+      {items.length === 0 ? <EmptyState>No activity yet.</EmptyState> : null}
       <ol className="divide-y divide-border">
         {items.map((item) => (
           <li key={item.id} className="flex gap-3 px-4 py-3 sm:px-5">

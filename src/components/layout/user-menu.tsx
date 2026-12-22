@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ChevronDown, LogOut, Settings } from "lucide-react";
+import { ArrowLeftRight, ChevronDown, LogOut, Settings } from "lucide-react";
 
 import {
   DropdownMenu,
@@ -9,10 +9,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useSignOut } from "@/hooks/use-sign-out";
 import type { CurrentUser } from "@/lib/data/types";
 import { initials } from "@/lib/navigation";
 
-export function UserMenu({ user }: { user: CurrentUser }) {
+export function UserMenu({ user, canSwitchBusiness }: { user: CurrentUser; canSwitchBusiness: boolean }) {
+  const signOut = useSignOut();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -45,12 +47,18 @@ export function UserMenu({ user }: { user: CurrentUser }) {
             Settings
           </Link>
         </DropdownMenuItem>
+        {canSwitchBusiness ? (
+          <DropdownMenuItem asChild>
+            <Link to="/select-business">
+              <ArrowLeftRight aria-hidden="true" />
+              Switch business
+            </Link>
+          </DropdownMenuItem>
+        ) : null}
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <Link to="/auth">
-            <LogOut aria-hidden="true" />
-            Sign out
-          </Link>
+        <DropdownMenuItem onSelect={() => void signOut()}>
+          <LogOut aria-hidden="true" />
+          Sign out
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

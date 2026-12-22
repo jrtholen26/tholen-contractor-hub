@@ -10,8 +10,8 @@ const points = [
   { icon: HardHat, text: "See where your crew is and what's next." },
 ];
 
-/** Layout for sign-in and account screens: brand panel beside a centered form. */
-export function AuthLayout({ children }: { children: ReactNode }) {
+/** Layout for sign-in, account and onboarding screens: brand panel beside a centered form. */
+export function AuthLayout({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
   return (
     <div className="grid min-h-screen bg-background lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
       <aside className="hidden flex-col justify-between border-r border-border bg-card p-10 lg:flex">
@@ -37,7 +37,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
         <p className="text-xs text-muted-foreground">For contracting and field service teams.</p>
       </aside>
       <main className="flex items-center justify-center px-4 py-10 sm:px-6">
-        <div className="w-full max-w-sm">
+        <div className={wide ? "w-full max-w-lg" : "w-full max-w-sm"}>
           <div className="mb-8 flex items-center gap-2.5 lg:hidden">
             <Logo />
             <span className="text-sm font-semibold text-foreground">{APP_NAME}</span>

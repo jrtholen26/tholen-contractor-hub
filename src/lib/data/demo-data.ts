@@ -1,7 +1,7 @@
 // FICTIONAL DEMONSTRATION DATA — for visual development only.
 // Every business, person, address and job below is invented. Nothing here is read from or
-// written to a database. Only src/lib/data/repository.ts may import this file, so replacing
-// it with real queries later touches one module.
+// written to a database. Only src/lib/data/business.server.ts may import this file: it runs on the server and
+// returns these records solely to active members of the designated demo business.
 import type { ActivityItem, Customer, Employee, Job, UpcomingWork, Workspace } from "./types";
 
 export const demoWorkspace: Workspace = {
@@ -19,6 +19,7 @@ export const demoWorkspace: Workspace = {
     email: "alex@ridgeline.example",
     role: "Owner",
   },
+  isDemo: true,
 };
 
 export const demoJobs: Job[] = [
