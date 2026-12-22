@@ -12,13 +12,21 @@ import {
   fetchCustomer,
   fetchCustomers,
   fetchDashboard,
-  fetchEmployees,
+  fetchInvitationPreview,
+  fetchTeam,
+  fetchTeamMember,
   fetchJob,
   fetchJobOptions,
   fetchJobs,
   fetchSchedule,
   fetchWorkspace,
   submitCustomer,
+  submitInvitation,
+  submitInvitationAcceptance,
+  submitInvitationCancellation,
+  submitInvitationRenewal,
+  submitMemberRole,
+  submitMemberStatus,
   submitCustomerRemoval,
   submitCustomerStatus,
   submitJob,
@@ -30,7 +38,9 @@ import {
 import type { CustomerInput, CustomerWriteResult } from "./customers";
 import type { JobInput, JobWriteResult } from "./jobs";
 import type { JobDetail, JobOptions, JobStatus, ScheduleData } from "./types";
-import type { Customer, CustomerDetail, DashboardData, Employee, Job, Workspace } from "./types";
+import type { MembershipRole } from "./access";
+import type { InviteInput, TeamData, TeamMemberDetail } from "./team";
+import type { Customer, CustomerDetail, DashboardData, Job, Workspace } from "./types";
 
 const scheduleText = (iso: string) =>
   iso ? format(new Date(iso), "EEE, MMM d, h:mm a") : "Not scheduled";
@@ -130,8 +140,42 @@ export function removeCustomer(businessId: string, customerId: string): Promise<
   return submitCustomerRemoval({ data: { businessId, customerId } });
 }
 
-export async function getEmployees(businessId: string): Promise<Employee[]> {
-  return (await fetchEmployees({ data: { businessId } })).employees;
+export function getTeam(businessId: string): Promise<TeamData> {
+  return fetchTeam({ data: { businessId } });
+}
+
+export async function getTeamMember(businessId: string, memberId: string): Promise<TeamMemberDetail> {
+  const { member } = await fetchTeamMember({ data: { businessId, memberId } });
+  if (!member) throw notFound();
+  return { ...member, jobs: member.jobs.map((job) => ({ ...job, scheduledFor: scheduleText(job.scheduledFor) })) };
+}
+
+export function setMemberRole(businessId: string, memberId: string, role: MembershipRole) {
+  return submitMemberRole({ data: { businessId, memberId, role } });
+}
+
+export function setMemberActive(businessId: string, memberId: string, active: boolean) {
+  return submitMemberStatus({ data: { businessId, memberId, active } });
+}
+
+export function invitePerson(businessId: string, invitation: InviteInput) {
+  return submitInvitation({ data: { businessId, invitation } });
+}
+
+export function renewInvitation(businessId: string, invitationId: string) {
+  return submitInvitationRenewal({ data: { businessId, invitationId } });
+}
+
+export function cancelInvitation(businessId: string, invitationId: string) {
+  return submitInvitationCancellation({ data: { businessId, invitationId } });
+}
+
+export function getInvitationPreview(token: string) {
+  return fetchInvitationPreview({ data: { token } });
+}
+
+export function acceptInvitation(token: string) {
+  return submitInvitationAcceptance({ data: { token } });
 }
 
 export async function getDashboard(businessId: string): Promise<DashboardData> {

@@ -14,7 +14,6 @@ import {
   loadCustomer,
   loadCustomers,
   loadDashboard,
-  loadEmployees,
   loadJob,
   loadJobOptions,
   loadJobs,
@@ -29,6 +28,17 @@ import {
 } from "./business.server";
 import { customerSchema } from "./customers";
 import { JOB_STATUSES, jobSchema, noteSchema } from "./jobs";
+import { inviteSchema, invitationTokenSchema, ROLES } from "./team";
+import {
+  acceptInvitation,
+  cancelInvitation,
+  createInvitation,
+  loadTeam,
+  loadTeamMember,
+  previewInvitation,
+  renewInvitation,
+  updateMember,
+} from "./team.server";
 
 const businessInput = z.object({ businessId: z.string().uuid() });
 
@@ -56,10 +66,70 @@ export const fetchCustomers = createServerFn({ method: "GET" })
   .inputValidator((data) => businessInput.parse(data))
   .handler(async ({ context, data }) => loadCustomers(context.supabase, context.userId, data.businessId));
 
-export const fetchEmployees = createServerFn({ method: "GET" })
+export const fetchTeam = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data) => businessInput.parse(data))
-  .handler(async ({ context, data }) => loadEmployees(context.supabase, context.userId, data.businessId));
+  .handler(async ({ context, data }) => loadTeam(context.supabase, context.userId, data.businessId));
+
+const memberInput = businessInput.extend({ memberId: z.string().uuid() });
+const invitationInput = businessInput.extend({ invitationId: z.string().uuid() });
+const tokenInput = z.object({ token: invitationTokenSchema });
+
+export const fetchTeamMember = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => businessInput.extend({ memberId: z.string().max(100) }).parse(data))
+  .handler(async ({ context, data }) =>
+    loadTeamMember(context.supabase, context.userId, data.businessId, data.memberId),
+  );
+
+export const submitMemberRole = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => memberInput.extend({ role: z.enum(ROLES) }).parse(data))
+  .handler(async ({ context, data }) =>
+    updateMember(context.supabase, context.userId, data.businessId, data.memberId, { role: data.role }),
+  );
+
+export const submitMemberStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => memberInput.extend({ active: z.boolean() }).parse(data))
+  .handler(async ({ context, data }) =>
+    updateMember(context.supabase, context.userId, data.businessId, data.memberId, {
+      status: data.active ? "active" : "inactive",
+    }),
+  );
+
+export const submitInvitation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => businessInput.extend({ invitation: inviteSchema }).parse(data))
+  .handler(async ({ context, data }) =>
+    createInvitation(context.supabase, context.userId, data.businessId, data.invitation),
+  );
+
+export const submitInvitationRenewal = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => invitationInput.parse(data))
+  .handler(async ({ context, data }) =>
+    renewInvitation(context.supabase, context.userId, data.businessId, data.invitationId),
+  );
+
+export const submitInvitationCancellation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => invitationInput.parse(data))
+  .handler(async ({ context, data }) =>
+    cancelInvitation(context.supabase, context.userId, data.businessId, data.invitationId),
+  );
+
+// The two below take no business ID: the invitation itself names the business, and the
+// database only answers for the signed-in person's own confirmed email address.
+export const fetchInvitationPreview = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => tokenInput.parse(data))
+  .handler(async ({ context, data }) => previewInvitation(context.supabase, data.token));
+
+export const submitInvitationAcceptance = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => tokenInput.parse(data))
+  .handler(async ({ context, data }) => acceptInvitation(context.supabase, data.token));
 
 export const fetchDashboard = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])

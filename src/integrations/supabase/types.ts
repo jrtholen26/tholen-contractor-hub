@@ -150,6 +150,77 @@ export type Database = {
           },
         ]
       }
+      invitations: {
+        Row: {
+          accepted_at: string | null
+          accepted_by: string | null
+          business_id: string
+          cancelled_at: string | null
+          created_at: string
+          email: string
+          expires_at: string
+          id: string
+          invited_by: string | null
+          role: Database["public"]["Enums"]["membership_role"]
+          status: Database["public"]["Enums"]["invitation_status"]
+          token_hash: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          business_id: string
+          cancelled_at?: string | null
+          created_at?: string
+          email: string
+          expires_at: string
+          id?: string
+          invited_by?: string | null
+          role?: Database["public"]["Enums"]["membership_role"]
+          status?: Database["public"]["Enums"]["invitation_status"]
+          token_hash: string
+          updated_at?: string
+        }
+        Update: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          business_id?: string
+          cancelled_at?: string | null
+          created_at?: string
+          email?: string
+          expires_at?: string
+          id?: string
+          invited_by?: string | null
+          role?: Database["public"]["Enums"]["membership_role"]
+          status?: Database["public"]["Enums"]["invitation_status"]
+          token_hash?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invitations_accepted_by_fkey"
+            columns: ["accepted_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invitations_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invitations_invited_by_fkey"
+            columns: ["invited_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       job_activity: {
         Row: {
           actor_id: string | null
@@ -491,10 +562,30 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      accept_invitation: { Args: { _token: string }; Returns: Json }
+      cancel_invitation: {
+        Args: { _invitation_id: string }
+        Returns: undefined
+      }
+      create_invitation: {
+        Args: {
+          _business_id: string
+          _email: string
+          _role: Database["public"]["Enums"]["membership_role"]
+          _token_hash: string
+        }
+        Returns: string
+      }
+      preview_invitation: { Args: { _token: string }; Returns: Json }
       register_business: { Args: { _name: string }; Returns: string }
+      renew_invitation: {
+        Args: { _invitation_id: string; _token_hash: string }
+        Returns: string
+      }
     }
     Enums: {
       customer_type: "residential" | "commercial"
+      invitation_status: "pending" | "accepted" | "cancelled" | "expired"
       job_priority: "low" | "normal" | "high" | "urgent"
       job_status:
         | "new"
@@ -634,6 +725,7 @@ export const Constants = {
   public: {
     Enums: {
       customer_type: ["residential", "commercial"],
+      invitation_status: ["pending", "accepted", "cancelled", "expired"],
       job_priority: ["low", "normal", "high", "urgent"],
       job_status: [
         "new",

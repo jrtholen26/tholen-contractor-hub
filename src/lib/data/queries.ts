@@ -5,11 +5,12 @@ import {
   getCustomer,
   getCustomers,
   getDashboard,
-  getEmployees,
   getJob,
   getJobOptions,
   getJobs,
   getSchedule,
+  getTeam,
+  getTeamMember,
   getWorkspace,
 } from "./repository";
 
@@ -46,5 +47,10 @@ export const customerQuery = (businessId: string, customerId: string) =>
   });
 /** Everything cached for one business: customer changes also show on jobs and the dashboard. */
 export const businessKey = (businessId: string) => ["business", businessId] as const;
-export const employeesQuery = (businessId: string) =>
-  queryOptions({ queryKey: ["business", businessId, "employees"], queryFn: () => getEmployees(businessId) });
+export const teamQuery = (businessId: string) =>
+  queryOptions({ queryKey: ["business", businessId, "team"], queryFn: () => getTeam(businessId) });
+export const teamMemberQuery = (businessId: string, memberId: string) =>
+  queryOptions({
+    queryKey: ["business", businessId, "team", memberId],
+    queryFn: () => getTeamMember(businessId, memberId),
+  });

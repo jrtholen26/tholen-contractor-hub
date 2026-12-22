@@ -31,7 +31,7 @@ use the editor.
 
 ## Project rules
 
-- Screens read records only through `src/lib/data/queries.ts` → `repository.ts` → server functions in `business.functions.ts`, whose logic lives in `business.server.ts`; only `business.server.ts` imports `demo-data.ts`. Why: one data seam, and demo records never ship to the browser.
+- Screens read records only through `src/lib/data/queries.ts` → `repository.ts` → server functions in `business.functions.ts`, whose logic lives in `business.server.ts` or a sibling `<module>.server.ts` (such as `team.server.ts`); only `business.server.ts` imports `demo-data.ts`. Why: one data seam, and demo records never ship to the browser.
 - Every server function uses `requireSupabaseAuth` and the caller's own database client (never the service role), and confirms an active membership for any business ID it is given; `attachSupabaseAuth` in `src/start.ts` sends the bearer token. Why: the server must act as the signed-in person and never trust a business ID from the browser.
 - Demo records are served only for the business named by the server setting `DEMO_BUSINESS_ID`, and only to its active members. Why: fictional data must never reach a real customer's account.
 - Business pages live under `src/routes/_authenticated/_business/` (the dashboard is its `index.tsx`; there is no top-level `index.tsx`): `_authenticated` requires a session, `_business` requires an active membership and renders `AppShell`. Sign-in screens under `/auth`, `/reset-password`, onboarding and the business picker use `AuthLayout`. Why: one gate per requirement, and exactly one route claims `/`.
@@ -39,4 +39,6 @@ use the editor.
 - Dark-only theme: palette tokens live on `:root` in `src/styles.css`; no light theme or `.dark` block. Why: the product spec fixes a single dark palette.
 - Shared UI goes in `src/components/{common,layout,dashboard}` and one folder per module (such as `customers`); route files only compose them. Why: the spec asks for reusable components and a modular structure.
 - SECURITY DEFINER authorization helpers live in the `private` schema and take no user id (they answer for `auth.uid()` only); `public` holds only SECURITY INVOKER entry points such as `register_business`. Why: the Data API exposes `public`, and RLS policies must consult memberships without recursion.
+- People join a business only through `accept_invitation` (or `register_business`); `memberships` has no direct INSERT, invitation writes go only through the `*_invitation` functions, and only a SHA-256 hash of an invitation token is stored. Why: a membership must never be granted without the invited person's consent, and a leaked table must not leak usable links.
+- Invitation email leaves only from `src/lib/data/invitation-email.server.ts`. Why: one place to wire delivery, and no screen may claim an email was sent unless that module reports it.
 - Access rules are covered by live tests in `src/test/database/` that sign in real test users against the connected Supabase project and clean up after themselves; extend them whenever a policy, grant or trigger changes. Why: tenant isolation may only be claimed from passing cross-business tests.

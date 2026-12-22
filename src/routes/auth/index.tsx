@@ -7,6 +7,7 @@ import { Notice } from "@/components/common/notice";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { authErrorMessage, linkErrorFromHash } from "@/lib/auth/messages";
+import { getPendingInvitation } from "@/lib/auth/pending-invitation";
 import { fieldErrors, signInSchema } from "@/lib/auth/schemas";
 
 export const Route = createFileRoute("/auth/")({
@@ -54,7 +55,9 @@ function SignInPage() {
       setFormError(authErrorMessage(error));
       return;
     }
-    await navigate({ to: "/", replace: true });
+    const token = getPendingInvitation();
+    if (token) await navigate({ to: "/invite/$token", params: { token }, replace: true });
+    else await navigate({ to: "/", replace: true });
   };
 
   const resendConfirmation = async () => {

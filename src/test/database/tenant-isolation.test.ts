@@ -141,17 +141,22 @@ describe.skipIf(!configured)("database: tenant isolation and roles", () => {
     expect(memberships).toHaveLength(0);
   });
 
-  it("memberships: owners and office managers add team members; one per person", async () => {
+  it("memberships: nobody is added directly; people join only through an invitation", async () => {
     const add = (by: TestUser, userId: string, role: string) =>
       by.client
         .from("memberships")
         .insert({ business_id: ids.businessA, user_id: userId, role, status: "active" })
         .select();
-    one(await add(users.ownerA, users.managerA.id, "office_manager"));
-    one(await add(users.managerA, users.fieldA.id, "field_employee"));
-    one(await add(users.managerA, users.fieldA2.id, "field_employee"));
-    expectDenied(await add(users.ownerA, users.fieldA.id, "field_employee"), "23505");
+    expectDenied(await add(users.ownerA, users.managerA.id, "office_manager"));
     expectDenied(await add(users.fieldA, users.outsider.id, "field_employee"));
+    // The team for the rest of this suite is set up the way an accepted invitation would.
+    const team = await admin.from("memberships").insert([
+      { business_id: ids.businessA, user_id: users.managerA.id, role: "office_manager", status: "active" },
+      { business_id: ids.businessA, user_id: users.fieldA.id, role: "field_employee", status: "active" },
+      { business_id: ids.businessA, user_id: users.fieldA2.id, role: "field_employee", status: "active" },
+    ]);
+    expect(team.error).toBeNull();
+    expectDenied(await add(users.managerA, users.outsider.id, "field_employee"));
   });
 
   it("memberships: office managers can never grant or touch the owner role", async () => {
