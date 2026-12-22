@@ -10,6 +10,7 @@ import { PageHeader } from "@/components/common/page-header";
 import { Panel } from "@/components/common/panel";
 import { RouteError } from "@/components/common/route-states";
 import { JobPriorityBadge, JobStatusBadge } from "@/components/common/status-badge";
+import { FieldJobView } from "@/components/field/field-job-view";
 import { AssigneePicker } from "@/components/jobs/assignee-picker";
 import { Button } from "@/components/ui/button";
 import {
@@ -85,6 +86,17 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function JobPage() {
+  const { membership } = Route.useRouteContext();
+  const { jobId } = Route.useParams();
+  // Field employees get the phone-first job screen; owners and office managers manage the job.
+  return membership.role === "field_employee" ? (
+    <FieldJobView businessId={membership.businessId} jobId={jobId} />
+  ) : (
+    <ManagerJobPage />
+  );
+}
+
+function ManagerJobPage() {
   const { membership } = Route.useRouteContext();
   const { jobId } = Route.useParams();
   const businessId = membership.businessId;

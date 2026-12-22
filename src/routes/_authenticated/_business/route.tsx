@@ -29,7 +29,7 @@ export const Route = createFileRoute("/_authenticated/_business")({
 function BusinessLayout() {
   const { membership } = Route.useRouteContext();
   return (
-    <AppShell businessId={membership.businessId}>
+    <AppShell businessId={membership.businessId} role={membership.role}>
       <Outlet />
     </AppShell>
   );

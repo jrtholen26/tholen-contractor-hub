@@ -13,12 +13,13 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import type { MembershipRole } from "@/lib/data/access";
 import type { Business } from "@/lib/data/types";
-import { APP_NAME, isActivePath, navItems } from "@/lib/navigation";
+import { APP_NAME, isActiveFor, navFor } from "@/lib/navigation";
 
 import { BusinessIdentity } from "./business-identity";
 
-export function AppSidebar({ business, isDemo }: { business: Business; isDemo: boolean }) {
+export function AppSidebar({ business, isDemo, role }: { business: Business; isDemo: boolean; role: MembershipRole }) {
   const { setOpenMobile } = useSidebar();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
 
@@ -40,8 +41,8 @@ export function AppSidebar({ business, isDemo }: { business: Business; isDemo: b
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu>
-              {navItems.map((item) => {
-                const active = isActivePath(pathname, item.to);
+              {navFor(role).map((item) => {
+                const active = isActiveFor(role, pathname, item.to);
                 return (
                   <SidebarMenuItem key={item.to}>
                     <SidebarMenuButton

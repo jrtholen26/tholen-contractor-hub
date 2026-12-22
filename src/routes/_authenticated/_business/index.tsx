@@ -9,7 +9,9 @@ import { ActivityPanel } from "@/components/dashboard/activity-panel";
 import { JobsTable } from "@/components/dashboard/jobs-table";
 import { KpiCard } from "@/components/dashboard/kpi-card";
 import { UpcomingWorkPanel } from "@/components/dashboard/upcoming-work-panel";
-import { dashboardQuery, workspaceQuery } from "@/lib/data/queries";
+import { FieldHome } from "@/components/field/field-home";
+import { fieldWindow } from "@/lib/data/field";
+import { dashboardQuery, scheduleQuery, workspaceQuery } from "@/lib/data/queries";
 
 export const Route = createFileRoute("/_authenticated/_business/")({
   head: () => ({
@@ -22,17 +24,34 @@ export const Route = createFileRoute("/_authenticated/_business/")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  loader: ({ context }) =>
-    context.queryClient.ensureQueryData(dashboardQuery(context.membership.businessId)),
-  component: DashboardPage,
+  // Field employees get their own work for the day; everyone else gets the business dashboard.
+  loader: async ({ context }) => {
+    const { businessId, role } = context.membership;
+    if (role === "field_employee") {
+      const span = fieldWindow(new Date());
+      await context.queryClient.ensureQueryData(scheduleQuery(businessId, span.from, span.to));
+    } else {
+      await context.queryClient.ensureQueryData(dashboardQuery(businessId));
+    }
+  },
+  component: HomePage,
   errorComponent: RouteError,
   notFoundComponent: RouteNotFound,
 });
 
-function DashboardPage() {
+function HomePage() {
   const { membership } = Route.useRouteContext();
-  const { data } = useSuspenseQuery(dashboardQuery(membership.businessId));
   const { data: workspace } = useSuspenseQuery(workspaceQuery(membership.businessId));
+  if (membership.role === "field_employee") {
+    const firstName = workspace.user.name.trim().split(/\s+/)[0] ?? "";
+    return <FieldHome businessId={membership.businessId} firstName={firstName} />;
+  }
+  return <DashboardPage businessId={membership.businessId} />;
+}
+
+function DashboardPage({ businessId }: { businessId: string }) {
+  const { data } = useSuspenseQuery(dashboardQuery(businessId));
+  const { data: workspace } = useSuspenseQuery(workspaceQuery(businessId));
   const { summary } = data;
 
   return (

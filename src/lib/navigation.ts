@@ -2,6 +2,7 @@ import {
   BarChart3,
   Briefcase,
   CalendarDays,
+  ClipboardList,
   HardHat,
   LayoutDashboard,
   Settings,
@@ -19,6 +20,20 @@ export const navItems = [
   { title: "Reports", to: "/reports", icon: BarChart3 },
   { title: "Settings", to: "/settings", icon: Settings },
 ] as const;
+
+/** What a field employee gets instead: their own work first, and no management screens. */
+export const fieldNavItems = [
+  { title: "My jobs", to: "/", icon: ClipboardList },
+  { title: "Schedule", to: "/schedule", icon: CalendarDays },
+] as const;
+
+export const navFor = (role: string) => (role === "field_employee" ? fieldNavItems : navItems);
+
+/** The section a page belongs to. A field employee's job pages belong to "My jobs". */
+export function isActiveFor(role: string, pathname: string, to: string) {
+  if (role === "field_employee" && to === "/") return pathname === "/" || isActivePath(pathname, "/jobs");
+  return isActivePath(pathname, to);
+}
 
 export function isActivePath(pathname: string, to: string) {
   return to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(`${to}/`);
