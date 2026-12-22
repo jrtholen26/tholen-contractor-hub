@@ -28,3 +28,10 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- Screens read records only through `src/lib/data/queries.ts` → `repository.ts`; only `repository.ts` imports `demo-data.ts`. Why: swapping demo data for database queries must touch one module.
+- `__root.tsx` wraps every page in `AppShell` except paths under `/auth`, which use `AuthLayout`. Why: one persistent sidebar/header without a second route claiming `/`.
+- Dark-only theme: palette tokens live on `:root` in `src/styles.css`; no light theme or `.dark` block. Why: the product spec fixes a single dark palette.
+- Shared UI goes in `src/components/{common,layout,dashboard}`; route files only compose them. Why: the spec asks for reusable components and a modular structure.
