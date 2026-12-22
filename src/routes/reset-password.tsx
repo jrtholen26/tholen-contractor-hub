@@ -12,18 +12,6 @@ import { authErrorMessage, linkErrorFromHash } from "@/lib/auth/messages";
 import { clearPasswordRecovery, isPasswordRecovery } from "@/lib/auth/recovery";
 import { fieldErrors, resetPasswordSchema } from "@/lib/auth/schemas";
 
-/** True when this session was opened by a password-reset link, per the token's sign-in methods. */
-function openedByResetLink(accessToken: string): boolean {
-  try {
-    const payload = accessToken.split(".")[1] ?? "";
-    const json = atob(payload.replace(/-/g, "+").replace(/_/g, "/"));
-    const claims = JSON.parse(json) as { amr?: { method?: string }[] };
-    return (claims.amr ?? []).some((entry) => entry.method === "recovery");
-  } catch {
-    return false;
-  }
-}
-
 // Public on purpose: the reset link itself signs the person in, so this page cannot sit
 // behind the sign-in gate. The form appears only for a session a reset link opened.
 export const Route = createFileRoute("/reset-password")({
@@ -43,7 +31,7 @@ export const Route = createFileRoute("/reset-password")({
     const linkError = linkErrorFromHash(window.location.hash);
     const { data } = await supabase.auth.getSession();
     const token = data.session?.access_token;
-    return { linkError, canReset: Boolean(token && (isPasswordRecovery() || openedByResetLink(token))) };
+    return { linkError, canReset: Boolean(token && isPasswordRecovery(token)) };
   },
   pendingComponent: () => <FullPageStatus>Checking your reset link…</FullPageStatus>,
   component: ResetPasswordPage,

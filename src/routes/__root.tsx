@@ -141,8 +141,8 @@ function RootComponent() {
   // The one place that reacts to sign-in, sign-out and account changes: the page gates re-run,
   // and cached business data is dropped on sign-out (also when a session expires or is revoked).
   useEffect(() => {
-    const { data } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "PASSWORD_RECOVERY") markPasswordRecovery();
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY") markPasswordRecovery(session?.access_token);
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
       if (event === "SIGNED_OUT") {
         queryClient.clear();
