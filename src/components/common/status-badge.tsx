@@ -1,4 +1,4 @@
-import type { JobStatus } from "@/lib/data/types";
+import type { JobPriority, JobStatus } from "@/lib/data/types";
 import { cn } from "@/lib/utils";
 
 const jobStatus: Record<JobStatus, { label: string; className: string }> = {
@@ -26,6 +26,20 @@ export function Pill({ className, children }: { className?: string; children: st
 
 export function JobStatusBadge({ status }: { status: JobStatus }) {
   const { label, className } = jobStatus[status];
+  return <Pill className={className}>{label}</Pill>;
+}
+
+const jobPriority: Record<JobPriority, { label: string; className: string }> = {
+  low: { label: "Low priority", className: "border-border bg-muted text-muted-foreground" },
+  normal: { label: "Normal priority", className: "border-border bg-secondary text-foreground" },
+  high: { label: "High priority", className: "border-warning/40 bg-warning/10 text-warning" },
+  urgent: { label: "Urgent", className: "border-destructive/50 bg-destructive/15 text-destructive" },
+};
+
+/** With `notable`, only high and urgent jobs get a badge, so busy calendars stay readable. */
+export function JobPriorityBadge({ priority, notable = false }: { priority: JobPriority; notable?: boolean }) {
+  if (notable && (priority === "low" || priority === "normal")) return null;
+  const { label, className } = jobPriority[priority];
   return <Pill className={className}>{label}</Pill>;
 }
 

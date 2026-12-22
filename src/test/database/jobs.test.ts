@@ -25,7 +25,7 @@ import {
   setJobStatus,
 } from "@/lib/data/business.server";
 import { emptyCustomer } from "@/lib/data/customers";
-import { fieldStatusOptions, JOB_STATUSES, type JobInput, type JobWriteResult } from "@/lib/data/jobs";
+import { emptyAddress, fieldStatusOptions, JOB_STATUSES, type JobInput, type JobWriteResult } from "@/lib/data/jobs";
 
 const url = process.env["SUPABASE_URL"];
 const publishableKey = process.env["SUPABASE_PUBLISHABLE_KEY"];
@@ -71,6 +71,8 @@ describe.skipIf(!configured)("job management", () => {
     customerId: customerA,
     description: "",
     status: "new",
+    priority: "normal",
+    ...emptyAddress,
     scheduledStart: null,
     scheduledEnd: null,
     assigneeIds: [],
@@ -132,8 +134,8 @@ describe.skipIf(!configured)("job management", () => {
 
     const choices = await loadJobOptions(db, userId, businessA);
     expect(choices.customers).toEqual([
-      { id: customerA, label: "Joan Hartwell", isActive: true },
-      { id: inactiveA, label: "Tom Rasmussen", isActive: false },
+      { id: customerA, label: "Joan Hartwell", isActive: true, address: emptyAddress },
+      { id: inactiveA, label: "Tom Rasmussen", isActive: false, address: emptyAddress },
     ]);
     // Active members of this business only: not the deactivated member, nobody from business B.
     expect(choices.employees.map((employee) => employee.userId).sort()).toEqual(

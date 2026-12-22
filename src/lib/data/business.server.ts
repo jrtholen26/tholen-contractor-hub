@@ -40,6 +40,8 @@ import type {
   JobDetail,
   JobOptions,
   JobStatus,
+  ScheduleData,
+  ScheduleJob,
   UpcomingWork,
   Workspace,
 } from "./types";
@@ -596,6 +598,8 @@ export async function loadJob(db: Db, userId: string, businessId: string, jobId:
         title: found.title,
         description: "",
         status: found.status,
+        priority: "normal",
+        address: { addressLine1: "", addressLine2: "", city: "", state: "", postalCode: "" },
         scheduledFor: found.scheduledFor,
         scheduledStart: null,
         scheduledEnd: null,
@@ -619,7 +623,9 @@ export async function loadJob(db: Db, userId: string, businessId: string, jobId:
 
   const job = await db
     .from("jobs")
-    .select("id, job_number, title, description, status, scheduled_start, scheduled_end, customer_id")
+    .select(
+      "id, job_number, title, description, status, priority, scheduled_start, scheduled_end, customer_id, address_line1, address_line2, city, state, postal_code",
+    )
     .eq("business_id", businessId)
     .eq("id", jobId)
     .maybeSingle();
@@ -693,6 +699,14 @@ export async function loadJob(db: Db, userId: string, businessId: string, jobId:
       title: row.title,
       description: row.description ?? "",
       status: row.status,
+      priority: row.priority,
+      address: {
+        addressLine1: row.address_line1 ?? "",
+        addressLine2: row.address_line2 ?? "",
+        city: row.city ?? "",
+        state: row.state ?? "",
+        postalCode: row.postal_code ?? "",
+      },
       scheduledFor: "",
       scheduledStart: row.scheduled_start,
       scheduledEnd: row.scheduled_end,
@@ -731,7 +745,7 @@ export async function loadJobOptions(db: Db, userId: string, businessId: string)
   const [customers, members] = await Promise.all([
     db
       .from("customers")
-      .select("id, customer_type, name, contact_name, is_active")
+      .select("id, customer_type, name, contact_name, is_active, address_line1, address_line2, city, state, postal_code")
       .eq("business_id", businessId)
       .order("name")
       .limit(1000),
@@ -751,6 +765,13 @@ export async function loadJobOptions(db: Db, userId: string, businessId: string)
       id: row.id,
       label: customerLabel(customerNames(row)),
       isActive: row.is_active,
+      address: {
+        addressLine1: row.address_line1 ?? "",
+        addressLine2: row.address_line2 ?? "",
+        city: row.city ?? "",
+        state: row.state ?? "",
+        postalCode: row.postal_code ?? "",
+      },
     })),
     employees: members.data.map((row) => ({
       userId: row.user_id,
@@ -845,11 +866,19 @@ export async function saveJob(
   const ineligible = await ineligibleAssignee(db, businessId, input.assigneeIds);
   if (ineligible) return { ok: false, message: ineligible };
 
+  const blank = (value: string) => (value === "" ? null : value);
   const columns = {
     title: input.title,
     customer_id: input.customerId,
     description: input.description === "" ? null : input.description,
     status: input.status,
+    priority: input.priority,
+    // The service address is the job's own copy; later changes to the customer never touch it.
+    address_line1: blank(input.addressLine1),
+    address_line2: blank(input.addressLine2),
+    city: blank(input.city),
+    state: blank(input.state),
+    postal_code: blank(input.postalCode),
     scheduled_start: input.scheduledStart,
     scheduled_end: input.scheduledEnd,
   };
@@ -931,4 +960,87 @@ export async function setJobAssignments(
   return (await syncAssignments(db, businessId, jobId, assigneeIds))
     ? { ok: true, id: jobId }
     : { ok: false, message: "We couldn't save the assignments. Please try again." };
+}
+
+// ---------------------------------------------------------------------------------------
+// Schedule: the jobs that start inside a span of time, plus open jobs with no date. It reads
+// the existing jobs and job_assignments tables; row level security limits a field employee
+// to the jobs assigned to them, and to their own assignment rows.
+
+const SCHEDULE_COLUMNS =
+  "id, job_number, title, status, priority, scheduled_start, scheduled_end, address_line1, city, customers!jobs_customer_same_business_fkey(name), job_assignments(user_id)";
+
+export async function loadSchedule(
+  db: Db,
+  userId: string,
+  businessId: string,
+  from: string,
+  to: string,
+): Promise<ScheduleData> {
+  const role = await requireActiveMembership(db, userId, businessId);
+  const canFilter = role !== "field_employee";
+  if (isDemoBusiness(businessId)) return { isDemo: true, canFilter, jobs: [], unscheduled: [], employees: [] };
+
+  const [scheduled, unscheduled, members] = await Promise.all([
+    db
+      .from("jobs")
+      .select(SCHEDULE_COLUMNS)
+      .eq("business_id", businessId)
+      .gte("scheduled_start", from)
+      .lt("scheduled_start", to)
+      .order("scheduled_start")
+      .order("job_number")
+      .limit(500),
+    db
+      .from("jobs")
+      .select(SCHEDULE_COLUMNS)
+      .eq("business_id", businessId)
+      .is("scheduled_start", null)
+      .not("status", "in", "(completed,cancelled)")
+      .order("created_at", { ascending: false })
+      .limit(100),
+    // The team list is for the employee filter, which only owners and office managers get.
+    canFilter
+      ? db
+          .from("memberships")
+          .select("user_id")
+          .eq("business_id", businessId)
+          .eq("status", "active")
+          .order("created_at")
+          .limit(1000)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  if (scheduled.error) fail("the schedule", scheduled.error);
+  if (unscheduled.error) fail("unscheduled jobs", unscheduled.error);
+  if (members.error) fail("the team", members.error);
+
+  const rows = [...scheduled.data, ...unscheduled.data];
+  const memberIds = members.data.map((row) => row.user_id);
+  const names = await profileNames(db, [
+    ...memberIds,
+    ...rows.flatMap((row) => row.job_assignments.map((item) => item.user_id)),
+  ]);
+  const toScheduleJob = (row: (typeof rows)[number]): ScheduleJob => ({
+    id: row.id,
+    number: `J-${row.job_number}`,
+    title: row.title,
+    customer: row.customers?.name ?? "Customer",
+    status: row.status,
+    priority: row.priority,
+    start: row.scheduled_start,
+    end: row.scheduled_end,
+    assignees: row.job_assignments.map((item) => ({
+      userId: item.user_id,
+      name: names.get(item.user_id) ?? "Team member",
+    })),
+    location: [row.address_line1, row.city].filter(Boolean).join(", "),
+  });
+
+  return {
+    isDemo: false,
+    canFilter,
+    jobs: scheduled.data.map(toScheduleJob),
+    unscheduled: unscheduled.data.map(toScheduleJob),
+    employees: memberIds.map((id) => ({ userId: id, name: names.get(id) ?? "Team member" })),
+  };
 }

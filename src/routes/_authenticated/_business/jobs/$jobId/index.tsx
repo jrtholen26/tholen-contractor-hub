@@ -9,7 +9,7 @@ import { Notice } from "@/components/common/notice";
 import { PageHeader } from "@/components/common/page-header";
 import { Panel } from "@/components/common/panel";
 import { RouteError } from "@/components/common/route-states";
-import { JobStatusBadge } from "@/components/common/status-badge";
+import { JobPriorityBadge, JobStatusBadge } from "@/components/common/status-badge";
 import { AssigneePicker } from "@/components/jobs/assignee-picker";
 import { Button } from "@/components/ui/button";
 import {
@@ -31,6 +31,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import {
   JOB_STATUSES,
+  addressLines,
   fieldStatusOptions,
   isJobStatus,
   jobStatusLabels,
@@ -162,6 +163,7 @@ function JobPage() {
   };
 
   const fieldMoves = fieldStatusOptions(job.status);
+  const serviceAddress = addressLines(job.address);
 
   return (
     <>
@@ -225,6 +227,20 @@ function JobPage() {
                 )}
               </Detail>
               <Detail label="Scheduled">{job.scheduledFor}</Detail>
+              <Detail label="Priority">
+                <JobPriorityBadge priority={job.priority} />
+              </Detail>
+              <Detail label="Service address">
+                {serviceAddress.length > 0 ? (
+                  serviceAddress.map((line) => (
+                    <span key={line} className="block">
+                      {line}
+                    </span>
+                  ))
+                ) : (
+                  <span className="text-muted-foreground">No service address.</span>
+                )}
+              </Detail>
               <div className="min-w-0 sm:col-span-2">
                 <dt className="text-xs text-muted-foreground">Description</dt>
                 <dd className="mt-0.5 whitespace-pre-wrap break-words text-sm text-card-foreground">

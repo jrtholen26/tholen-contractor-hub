@@ -4,7 +4,7 @@
 import { format } from "date-fns";
 import { z } from "zod";
 
-import type { Job, JobStatus } from "./types";
+import type { Job, JobAddress, JobPriority, JobStatus } from "./types";
 
 export const JOB_STATUSES = [
   "new",
@@ -26,6 +26,26 @@ export const jobStatusLabels: Record<JobStatus, string> = {
   cancelled: "Cancelled",
 };
 
+export const JOB_PRIORITIES = ["low", "normal", "high", "urgent"] as const satisfies readonly JobPriority[];
+
+export const jobPriorityLabels: Record<JobPriority, string> = {
+  low: "Low",
+  normal: "Normal",
+  high: "High",
+  urgent: "Urgent",
+};
+
+export const isJobPriority = (value: string | undefined): value is JobPriority =>
+  JOB_PRIORITIES.some((priority) => priority === value);
+
+export const emptyAddress: JobAddress = { addressLine1: "", addressLine2: "", city: "", state: "", postalCode: "" };
+
+/** The address as display lines: street, unit, then "City, State ZIP". Empty when there is none. */
+export function addressLines(address: JobAddress): string[] {
+  const region = [address.state, address.postalCode].filter(Boolean).join(" ");
+  return [address.addressLine1, address.addressLine2, [address.city, region].filter(Boolean).join(", ")].filter(Boolean);
+}
+
 export const isJobStatus = (value: string | undefined): value is JobStatus =>
   JOB_STATUSES.some((status) => status === value);
 
@@ -38,6 +58,8 @@ export function fieldStatusOptions(current: JobStatus): JobStatus[] {
   const to: JobStatus[] = ["in_progress", "on_hold", "completed"];
   return from.includes(current) ? to.filter((status) => status !== current) : [];
 }
+
+const text = (max: number) => z.string().trim().max(max, `Use ${max} characters or fewer.`);
 
 const moment = z
   .string()
@@ -52,6 +74,12 @@ export const jobSchema = z
     customerId: z.string().uuid("Choose a customer."),
     description: z.string().trim().max(5000, "Use 5000 characters or fewer."),
     status: z.enum(JOB_STATUSES, { message: "Choose a status." }),
+    priority: z.enum(JOB_PRIORITIES, { message: "Choose a priority." }),
+    addressLine1: text(200),
+    addressLine2: text(200),
+    city: text(120),
+    state: text(120),
+    postalCode: text(20),
     scheduledStart: moment,
     scheduledEnd: moment,
     assigneeIds: z.array(z.string().uuid()).max(100),
@@ -74,11 +102,12 @@ export type JobWriteResult =
   | { ok: false; message: string };
 
 /** The form keeps the schedule as a local date and times; the server gets exact moments. */
-export interface JobFormValues {
+export interface JobFormValues extends JobAddress {
   title: string;
   customerId: string;
   description: string;
   status: JobStatus;
+  priority: JobPriority;
   date: string;
   startTime: string;
   endTime: string;
@@ -90,6 +119,8 @@ export const emptyJobForm: JobFormValues = {
   customerId: "",
   description: "",
   status: "new",
+  priority: "normal",
+  ...emptyAddress,
   date: "",
   startTime: "",
   endTime: "",
@@ -122,6 +153,12 @@ export function parseJobForm(
     customerId: values.customerId,
     description: values.description,
     status: values.status,
+    priority: values.priority,
+    addressLine1: values.addressLine1,
+    addressLine2: values.addressLine2,
+    city: values.city,
+    state: values.state,
+    postalCode: values.postalCode,
     scheduledStart: scheduled ? localMoment(date, startTime) : null,
     scheduledEnd: scheduled && endTime ? localMoment(date, endTime) : null,
     assigneeIds: values.assigneeIds,

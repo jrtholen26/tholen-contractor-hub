@@ -9,6 +9,7 @@ import {
   getJob,
   getJobOptions,
   getJobs,
+  getSchedule,
   getWorkspace,
 } from "./repository";
 
@@ -30,6 +31,12 @@ export const jobQuery = (businessId: string, jobId: string) =>
   queryOptions({ queryKey: ["business", businessId, "jobs", jobId], queryFn: () => getJob(businessId, jobId) });
 export const jobOptionsQuery = (businessId: string) =>
   queryOptions({ queryKey: ["business", businessId, "job-options"], queryFn: () => getJobOptions(businessId) });
+/** from and to are exact moments (the first and last instants of the week being shown). */
+export const scheduleQuery = (businessId: string, from: string, to: string) =>
+  queryOptions({
+    queryKey: ["business", businessId, "schedule", from, to],
+    queryFn: () => getSchedule(businessId, from, to),
+  });
 export const customersQuery = (businessId: string) =>
   queryOptions({ queryKey: ["business", businessId, "customers"], queryFn: () => getCustomers(businessId) });
 export const customerQuery = (businessId: string, customerId: string) =>

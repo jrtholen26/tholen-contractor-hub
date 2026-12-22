@@ -18,6 +18,7 @@ import {
   loadJob,
   loadJobOptions,
   loadJobs,
+  loadSchedule,
   loadWorkspace,
   registerBusinessOnce,
   saveCustomer,
@@ -140,4 +141,28 @@ export const submitJobAssignments = createServerFn({ method: "POST" })
   )
   .handler(async ({ context, data }) =>
     setJobAssignments(context.supabase, context.userId, data.businessId, data.jobId, data.assigneeIds),
+  );
+
+const instant = z.string().max(40).refine((value) => !Number.isNaN(Date.parse(value)), { message: "Invalid date." });
+const MAX_SPAN = 62 * 24 * 60 * 60 * 1000;
+
+export const fetchSchedule = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) =>
+    businessInput
+      .extend({ from: instant, to: instant })
+      .refine((range) => {
+        const span = Date.parse(range.to) - Date.parse(range.from);
+        return span > 0 && span <= MAX_SPAN;
+      }, "Invalid date range.")
+      .parse(data),
+  )
+  .handler(async ({ context, data }) =>
+    loadSchedule(
+      context.supabase,
+      context.userId,
+      data.businessId,
+      new Date(data.from).toISOString(),
+      new Date(data.to).toISOString(),
+    ),
   );

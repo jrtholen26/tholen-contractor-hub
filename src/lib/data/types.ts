@@ -9,6 +9,17 @@ export type JobStatus =
   | "completed"
   | "cancelled";
 
+export type JobPriority = "low" | "normal" | "high" | "urgent";
+
+/** Where the work happens. Kept on the job itself, so it never follows the customer's address. */
+export interface JobAddress {
+  addressLine1: string;
+  addressLine2: string;
+  city: string;
+  state: string;
+  postalCode: string;
+}
+
 export interface Business {
   id: string;
   name: string;
@@ -57,6 +68,8 @@ export interface JobDetail {
   title: string;
   description: string;
   status: JobStatus;
+  priority: JobPriority;
+  address: JobAddress;
   scheduledFor: string;
   scheduledStart: string | null;
   scheduledEnd: string | null;
@@ -68,7 +81,8 @@ export interface JobDetail {
 
 /** Choices for the job form: this business's customers and its active team members. */
 export interface JobOptions {
-  customers: { id: string; label: string; isActive: boolean }[];
+  /** address: the customer's own address, offered as a starting point for the service address. */
+  customers: { id: string; label: string; isActive: boolean; address: JobAddress }[];
   employees: { userId: string; name: string; role: string }[];
 }
 
@@ -121,8 +135,36 @@ export interface UpcomingWork {
   title: string;
   customer: string;
   when: string;
+  /** Local calendar day (yyyy-mm-dd) to open in the schedule; absent for demo entries. */
+  day?: string;
   crew: string;
   location: string;
+}
+
+/** One job as the schedule shows it. start and end are exact moments; null when unscheduled. */
+export interface ScheduleJob {
+  id: string;
+  number: string;
+  title: string;
+  customer: string;
+  status: JobStatus;
+  priority: JobPriority;
+  start: string | null;
+  end: string | null;
+  /** For a field employee this holds only themselves: other people's assignments stay hidden. */
+  assignees: { userId: string; name: string }[];
+  location: string;
+}
+
+export interface ScheduleData {
+  isDemo: boolean;
+  /** True for owners and office managers, who may filter by employee. */
+  canFilter: boolean;
+  jobs: ScheduleJob[];
+  /** Open jobs that have no date yet. */
+  unscheduled: ScheduleJob[];
+  /** Active members of this business; empty for field employees. */
+  employees: { userId: string; name: string }[];
 }
 
 export interface DashboardSummary {

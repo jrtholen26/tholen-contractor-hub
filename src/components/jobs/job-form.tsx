@@ -16,8 +16,11 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  JOB_PRIORITIES,
   JOB_STATUSES,
+  isJobPriority,
   isJobStatus,
+  jobPriorityLabels,
   jobStatusLabels,
   parseJobForm,
   type JobFormValues,
@@ -51,11 +54,22 @@ export function JobForm({ initial, options, currentCustomerId, submitLabel, canc
     setValues((current) => ({ ...current, [key]: value }));
     setErrors(({ [key]: _cleared, ...rest }) => rest);
   };
-  const field = (key: "title" | "date" | "startTime" | "endTime") => ({
+  const field = (
+    key: "title" | "date" | "startTime" | "endTime" | "addressLine1" | "addressLine2" | "city" | "state" | "postalCode",
+  ) => ({
     value: values[key],
     onChange: (event: { target: { value: string } }) => update(key, event.target.value),
     error: errors[key],
   });
+
+  const chosenCustomer = options.customers.find((customer) => customer.id === values.customerId);
+  const customerHasAddress = chosenCustomer ? Object.values(chosenCustomer.address).some(Boolean) : false;
+  /** Copies the customer's address onto the job once; the job keeps its own copy from then on. */
+  const useCustomerAddress = () => {
+    if (!chosenCustomer) return;
+    setValues((current) => ({ ...current, ...chosenCustomer.address }));
+    setErrors(({ addressLine1: _a, addressLine2: _b, city: _c, state: _d, postalCode: _e, ...rest }) => rest);
+  };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -143,6 +157,26 @@ export function JobForm({ initial, options, currentCustomerId, submitLabel, canc
               </SelectContent>
             </Select>
           </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="priority">Priority</Label>
+            <Select
+              value={values.priority}
+              onValueChange={(value) => {
+                if (isJobPriority(value)) update("priority", value);
+              }}
+            >
+              <SelectTrigger id="priority" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {JOB_PRIORITIES.map((priority) => (
+                  <SelectItem key={priority} value={priority}>
+                    {jobPriorityLabels[priority]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="description">Description</Label>
@@ -163,6 +197,28 @@ export function JobForm({ initial, options, currentCustomerId, submitLabel, canc
           <FormField id="date" label="Date" type="date" {...field("date")} />
           <FormField id="startTime" label="Start time" type="time" {...field("startTime")} />
           <FormField id="endTime" label="End time (optional)" type="time" {...field("endTime")} />
+        </div>
+      </Panel>
+
+      <Panel
+        title="Service address"
+        description="Where the work happens, saved with this job"
+        action={
+          <Button type="button" variant="outline" size="sm" disabled={!customerHasAddress} onClick={useCustomerAddress}>
+            Use customer's address
+          </Button>
+        }
+        bodyClassName="space-y-4 p-4 sm:p-5"
+      >
+        {chosenCustomer && !customerHasAddress ? (
+          <p className="text-xs text-muted-foreground">This customer has no address on file.</p>
+        ) : null}
+        <FormField id="addressLine1" label="Street address" autoComplete="off" {...field("addressLine1")} />
+        <FormField id="addressLine2" label="Suite or unit" autoComplete="off" {...field("addressLine2")} />
+        <div className="grid gap-4 sm:grid-cols-3">
+          <FormField id="city" label="City" autoComplete="off" {...field("city")} />
+          <FormField id="state" label="State" autoComplete="off" {...field("state")} />
+          <FormField id="postalCode" label="ZIP code" autoComplete="off" {...field("postalCode")} />
         </div>
       </Panel>
 

@@ -61,6 +61,8 @@ function EditJobPage() {
             customerId: job.customer?.id ?? "",
             description: job.description,
             status: job.status,
+            priority: job.priority,
+            ...job.address,
             ...scheduleFields(job.scheduledStart, job.scheduledEnd),
             assigneeIds: job.assignees.map((assignee) => assignee.userId),
           }}

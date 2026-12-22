@@ -16,6 +16,7 @@ import {
   fetchJob,
   fetchJobOptions,
   fetchJobs,
+  fetchSchedule,
   fetchWorkspace,
   submitCustomer,
   submitCustomerRemoval,
@@ -28,7 +29,7 @@ import {
 } from "./business.functions";
 import type { CustomerInput, CustomerWriteResult } from "./customers";
 import type { JobInput, JobWriteResult } from "./jobs";
-import type { JobDetail, JobOptions, JobStatus } from "./types";
+import type { JobDetail, JobOptions, JobStatus, ScheduleData } from "./types";
 import type { Customer, CustomerDetail, DashboardData, Employee, Job, Workspace } from "./types";
 
 const scheduleText = (iso: string) =>
@@ -72,6 +73,11 @@ export async function getJob(businessId: string, jobId: string): Promise<JobDeta
       time: formatDistanceToNow(new Date(item.time), { addSuffix: true }),
     })),
   };
+}
+
+/** Jobs starting from `from` up to (not including) `to`, as exact moments, plus undated open jobs. */
+export function getSchedule(businessId: string, from: string, to: string): Promise<ScheduleData> {
+  return fetchSchedule({ data: { businessId, from, to } });
 }
 
 export function getJobOptions(businessId: string): Promise<JobOptions> {
@@ -138,6 +144,10 @@ export async function getDashboard(businessId: string): Promise<DashboardData> {
       ...item,
       time: formatDistanceToNow(new Date(item.time), { addSuffix: true }),
     })),
-    upcoming: data.upcoming.map((item) => ({ ...item, when: scheduleText(item.when) })),
+    upcoming: data.upcoming.map((item) => ({
+      ...item,
+      when: scheduleText(item.when),
+      ...(item.when ? { day: format(new Date(item.when), "yyyy-MM-dd") } : {}),
+    })),
   };
 }
