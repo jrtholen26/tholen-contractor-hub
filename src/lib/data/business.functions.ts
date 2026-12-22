@@ -8,19 +8,26 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { onboardingSchema } from "@/lib/auth/schemas";
 
 import {
+  addJobNote,
   deleteCustomer,
   loadAccessContext,
   loadCustomer,
   loadCustomers,
   loadDashboard,
   loadEmployees,
+  loadJob,
+  loadJobOptions,
   loadJobs,
   loadWorkspace,
   registerBusinessOnce,
   saveCustomer,
+  saveJob,
   setCustomerActive,
+  setJobAssignments,
+  setJobStatus,
 } from "./business.server";
 import { customerSchema } from "./customers";
+import { JOB_STATUSES, jobSchema, noteSchema } from "./jobs";
 
 const businessInput = z.object({ businessId: z.string().uuid() });
 
@@ -89,4 +96,48 @@ export const submitCustomerRemoval = createServerFn({ method: "POST" })
   .inputValidator((data) => storedCustomerRef.parse(data))
   .handler(async ({ context, data }) =>
     deleteCustomer(context.supabase, context.userId, data.businessId, data.customerId),
+  );
+
+const storedJobRef = businessInput.extend({ jobId: z.string().uuid() });
+
+export const fetchJob = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => businessInput.extend({ jobId: z.string().min(1).max(64) }).parse(data))
+  .handler(async ({ context, data }) => loadJob(context.supabase, context.userId, data.businessId, data.jobId));
+
+export const fetchJobOptions = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => businessInput.parse(data))
+  .handler(async ({ context, data }) => loadJobOptions(context.supabase, context.userId, data.businessId));
+
+export const submitJob = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) =>
+    businessInput.extend({ jobId: z.string().uuid().optional(), values: jobSchema }).parse(data),
+  )
+  .handler(async ({ context, data }) =>
+    saveJob(context.supabase, context.userId, data.businessId, data.values, data.jobId),
+  );
+
+export const submitJobStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => storedJobRef.extend({ status: z.enum(JOB_STATUSES) }).parse(data))
+  .handler(async ({ context, data }) =>
+    setJobStatus(context.supabase, context.userId, data.businessId, data.jobId, data.status),
+  );
+
+export const submitJobNote = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => storedJobRef.extend({ body: noteSchema }).parse(data))
+  .handler(async ({ context, data }) =>
+    addJobNote(context.supabase, context.userId, data.businessId, data.jobId, data.body),
+  );
+
+export const submitJobAssignments = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) =>
+    storedJobRef.extend({ assigneeIds: z.array(z.string().uuid()).max(100) }).parse(data),
+  )
+  .handler(async ({ context, data }) =>
+    setJobAssignments(context.supabase, context.userId, data.businessId, data.jobId, data.assigneeIds),
   );

@@ -23,18 +23,18 @@ export const demoWorkspace: Workspace = {
 };
 
 export const demoJobs: Job[] = [
-  { id: "j-1048", number: "J-1048", title: "Water heater replacement", customer: "Hartwell Residence", status: "in_progress", assignee: "Dana Whitfield", scheduledFor: "Today, 8:00 AM" },
-  { id: "j-1047", number: "J-1047", title: "Panel upgrade to 200A", customer: "Oakmont Dental", status: "in_progress", assignee: "Marcus Lee", scheduledFor: "Today, 9:30 AM" },
-  { id: "j-1046", number: "J-1046", title: "Furnace tune-up", customer: "Priya Nair", status: "scheduled", assignee: "Sam Ortega", scheduledFor: "Today, 1:00 PM" },
-  { id: "j-1045", number: "J-1045", title: "Kitchen sink rough-in", customer: "Bellamy Builders", status: "scheduled", assignee: "Dana Whitfield", scheduledFor: "Tomorrow, 8:00 AM" },
-  { id: "j-1044", number: "J-1044", title: "Sump pump install", customer: "Tom Rasmussen", status: "on_hold", assignee: "Unassigned", scheduledFor: "Awaiting parts" },
-  { id: "j-1043", number: "J-1043", title: "Rooftop unit service", customer: "Lakeside Bakery", status: "in_progress", assignee: "Jo Kessler", scheduledFor: "Today, 10:00 AM" },
-  { id: "j-1042", number: "J-1042", title: "Bathroom remodel wiring", customer: "Bellamy Builders", status: "scheduled", assignee: "Marcus Lee", scheduledFor: "Thu, 9:00 AM" },
-  { id: "j-1041", number: "J-1041", title: "Drain line camera inspection", customer: "Hartwell Residence", status: "completed", assignee: "Sam Ortega", scheduledFor: "Yesterday" },
-  { id: "j-1040", number: "J-1040", title: "Thermostat replacement", customer: "Priya Nair", status: "completed", assignee: "Jo Kessler", scheduledFor: "Yesterday" },
-  { id: "j-1039", number: "J-1039", title: "Exterior lighting repair", customer: "Oakmont Dental", status: "completed", assignee: "Marcus Lee", scheduledFor: "Mon" },
-  { id: "j-1038", number: "J-1038", title: "Gas line pressure test", customer: "Lakeside Bakery", status: "scheduled", assignee: "Dana Whitfield", scheduledFor: "Fri, 7:30 AM" },
-  { id: "j-1037", number: "J-1037", title: "Outdoor spigot repair", customer: "Tom Rasmussen", status: "completed", assignee: "Sam Ortega", scheduledFor: "Last Fri" },
+  { id: "j-1048", number: "J-1048", title: "Water heater replacement", customer: "Hartwell Residence", status: "in_progress", assignee: "Dana Whitfield", scheduledFor: "Today, 8:00 AM", scheduledStart: null },
+  { id: "j-1047", number: "J-1047", title: "Panel upgrade to 200A", customer: "Oakmont Dental", status: "in_progress", assignee: "Marcus Lee", scheduledFor: "Today, 9:30 AM", scheduledStart: null },
+  { id: "j-1046", number: "J-1046", title: "Furnace tune-up", customer: "Priya Nair", status: "scheduled", assignee: "Sam Ortega", scheduledFor: "Today, 1:00 PM", scheduledStart: null },
+  { id: "j-1045", number: "J-1045", title: "Kitchen sink rough-in", customer: "Bellamy Builders", status: "scheduled", assignee: "Dana Whitfield", scheduledFor: "Tomorrow, 8:00 AM", scheduledStart: null },
+  { id: "j-1044", number: "J-1044", title: "Sump pump install", customer: "Tom Rasmussen", status: "on_hold", assignee: "Unassigned", scheduledFor: "Awaiting parts", scheduledStart: null },
+  { id: "j-1043", number: "J-1043", title: "Rooftop unit service", customer: "Lakeside Bakery", status: "in_progress", assignee: "Jo Kessler", scheduledFor: "Today, 10:00 AM", scheduledStart: null },
+  { id: "j-1042", number: "J-1042", title: "Bathroom remodel wiring", customer: "Bellamy Builders", status: "scheduled", assignee: "Marcus Lee", scheduledFor: "Thu, 9:00 AM", scheduledStart: null },
+  { id: "j-1041", number: "J-1041", title: "Drain line camera inspection", customer: "Hartwell Residence", status: "completed", assignee: "Sam Ortega", scheduledFor: "Yesterday", scheduledStart: null },
+  { id: "j-1040", number: "J-1040", title: "Thermostat replacement", customer: "Priya Nair", status: "completed", assignee: "Jo Kessler", scheduledFor: "Yesterday", scheduledStart: null },
+  { id: "j-1039", number: "J-1039", title: "Exterior lighting repair", customer: "Oakmont Dental", status: "completed", assignee: "Marcus Lee", scheduledFor: "Mon", scheduledStart: null },
+  { id: "j-1038", number: "J-1038", title: "Gas line pressure test", customer: "Lakeside Bakery", status: "scheduled", assignee: "Dana Whitfield", scheduledFor: "Fri, 7:30 AM", scheduledStart: null },
+  { id: "j-1037", number: "J-1037", title: "Outdoor spigot repair", customer: "Tom Rasmussen", status: "completed", assignee: "Sam Ortega", scheduledFor: "Last Fri", scheduledStart: null },
 ];
 
 export const demoCustomers: Customer[] = [

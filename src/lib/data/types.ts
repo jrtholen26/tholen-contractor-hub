@@ -40,6 +40,36 @@ export interface Job {
   status: JobStatus;
   assignee: string;
   scheduledFor: string;
+  /** The exact scheduled start, for date filters; null when unscheduled (and for demo jobs). */
+  scheduledStart: string | null;
+}
+
+export interface JobNote {
+  id: string;
+  author: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface JobDetail {
+  id: string;
+  number: string;
+  title: string;
+  description: string;
+  status: JobStatus;
+  scheduledFor: string;
+  scheduledStart: string | null;
+  scheduledEnd: string | null;
+  customer: { id: string; label: string; contact: string; phone: string; email: string; isActive: boolean } | null;
+  assignees: { userId: string; name: string }[];
+  notes: JobNote[];
+  activity: ActivityItem[];
+}
+
+/** Choices for the job form: this business's customers and its active team members. */
+export interface JobOptions {
+  customers: { id: string; label: string; isActive: boolean }[];
+  employees: { userId: string; name: string; role: string }[];
 }
 
 export interface Customer {

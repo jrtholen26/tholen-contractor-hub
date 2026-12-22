@@ -28,6 +28,7 @@ import {
   type CustomerInput,
   type CustomerWriteResult,
 } from "./customers";
+import type { JobInput, JobWriteResult } from "./jobs";
 import { summarizeJobs } from "./summary";
 import type {
   ActivityItem,
@@ -36,6 +37,8 @@ import type {
   DashboardSummary,
   Employee,
   Job,
+  JobDetail,
+  JobOptions,
   JobStatus,
   UpcomingWork,
   Workspace,
@@ -45,6 +48,7 @@ type Db = SupabaseClient<Database>;
 
 /** Responses carry isDemo so the browser knows whether dates are ready-made demo text. */
 export interface JobsResult { isDemo: boolean; jobs: Job[] }
+export interface JobResult { isDemo: boolean; job: JobDetail | null }
 export interface CustomersResult { isDemo: boolean; customers: Customer[] }
 export interface CustomerResult { isDemo: boolean; customer: CustomerDetail | null }
 export interface EmployeesResult { isDemo: boolean; employees: Employee[] }
@@ -230,7 +234,6 @@ export async function loadWorkspace(db: Db, userId: string, businessId: string):
 }
 
 interface JobRecord extends Job {
-  scheduledStart: string | null;
   location: string;
 }
 
@@ -272,7 +275,7 @@ async function readJobs(db: Db, businessId: string): Promise<JobRecord[]> {
   }));
 }
 
-const toJob = ({ scheduledStart: _start, location: _location, ...job }: JobRecord): Job => job;
+const toJob = ({ location: _location, ...job }: JobRecord): Job => job;
 
 export async function loadJobs(db: Db, userId: string, businessId: string): Promise<JobsResult> {
   await requireActiveMembership(db, userId, businessId);
@@ -569,4 +572,363 @@ export async function loadDashboard(db: Db, userId: string, businessId: string):
       location: job.location || "No address",
     })),
   };
+}
+
+// ---------------------------------------------------------------------------------------
+// Jobs: one job with its history, and the changes people may make to it. Row level security
+// and the job triggers decide what is allowed; the checks here only explain refusals clearly.
+
+const DEMO_JOBS_READ_ONLY = "Demonstration jobs are fictional and can't be changed.";
+const JOB_MANAGERS_ONLY = "Only owners and office managers can do that.";
+const JOB_GONE = "That job no longer exists, or you no longer have access to it.";
+
+export async function loadJob(db: Db, userId: string, businessId: string, jobId: string): Promise<JobResult> {
+  await requireActiveMembership(db, userId, businessId);
+  if (isDemoBusiness(businessId)) {
+    const found = demoJobs.find((job) => job.id === jobId);
+    if (!found) return { isDemo: true, job: null };
+    const customer = demoCustomers.find((item) => customerLabel(item) === found.customer);
+    return {
+      isDemo: true,
+      job: {
+        id: found.id,
+        number: found.number,
+        title: found.title,
+        description: "",
+        status: found.status,
+        scheduledFor: found.scheduledFor,
+        scheduledStart: null,
+        scheduledEnd: null,
+        customer: customer
+          ? {
+              id: customer.id,
+              label: customerLabel(customer),
+              contact: customer.company ? customer.name : "",
+              phone: customer.phone,
+              email: customer.email,
+              isActive: customer.isActive,
+            }
+          : null,
+        assignees: found.assignee === "Unassigned" ? [] : [{ userId: found.assignee, name: found.assignee }],
+        notes: [],
+        activity: [],
+      },
+    };
+  }
+  if (!UUID.test(jobId)) return { isDemo: false, job: null };
+
+  const job = await db
+    .from("jobs")
+    .select("id, job_number, title, description, status, scheduled_start, scheduled_end, customer_id")
+    .eq("business_id", businessId)
+    .eq("id", jobId)
+    .maybeSingle();
+  if (job.error) fail("the job", job.error);
+  const row = job.data;
+  if (!row) return { isDemo: false, job: null };
+
+  const [customer, assignments, notes, activity] = await Promise.all([
+    db
+      .from("customers")
+      .select("id, customer_type, name, contact_name, phone, email, is_active")
+      .eq("business_id", businessId)
+      .eq("id", row.customer_id)
+      .maybeSingle(),
+    db.from("job_assignments").select("user_id, created_at").eq("business_id", businessId).eq("job_id", jobId).order("created_at"),
+    db
+      .from("job_notes")
+      .select("id, author_id, body, created_at")
+      .eq("business_id", businessId)
+      .eq("job_id", jobId)
+      .order("created_at", { ascending: false })
+      .limit(200),
+    db
+      .from("job_activity")
+      .select("id, actor_id, event_type, details, created_at")
+      .eq("business_id", businessId)
+      .eq("job_id", jobId)
+      .order("created_at", { ascending: false })
+      .limit(200),
+  ]);
+  if (customer.error) fail("the customer", customer.error);
+  if (assignments.error) fail("assignments", assignments.error);
+  if (notes.error) fail("notes", notes.error);
+  if (activity.error) fail("job history", activity.error);
+
+  const mentioned = (details: unknown) =>
+    typeof details === "object" && details !== null && "user_id" in details ? String(details.user_id) : null;
+  const names = await profileNames(db, [
+    ...assignments.data.map((item) => item.user_id),
+    ...notes.data.map((item) => item.author_id),
+    ...activity.data.flatMap((item) => [item.actor_id, mentioned(item.details)]),
+  ]);
+  const person = (id: string | null) => (id ? names.get(id) : undefined) ?? "A team member";
+  const text = (details: unknown, key: "from" | "to") => {
+    const value = typeof details === "object" && details !== null && key in details ? String((details as Record<string, unknown>)[key]) : "";
+    return statusText[value as JobStatus] ?? value;
+  };
+  const describe = (eventType: string, details: unknown) => {
+    switch (eventType) {
+      case "job_created":
+        return "created the job";
+      case "status_changed":
+        return `changed the status from ${text(details, "from")} to ${text(details, "to")}`;
+      case "assignment_added":
+        return `assigned ${person(mentioned(details))}`;
+      case "assignment_removed":
+        return `removed ${person(mentioned(details))} from the job`;
+      case "note_added":
+        return "added a note";
+      default:
+        return "updated the job details";
+    }
+  };
+  const names_ = customer.data ? customerNames(customer.data) : null;
+
+  return {
+    isDemo: false,
+    job: {
+      id: row.id,
+      number: `J-${row.job_number}`,
+      title: row.title,
+      description: row.description ?? "",
+      status: row.status,
+      scheduledFor: "",
+      scheduledStart: row.scheduled_start,
+      scheduledEnd: row.scheduled_end,
+      customer:
+        customer.data && names_
+          ? {
+              id: customer.data.id,
+              label: customerLabel(names_),
+              contact: names_.company ? names_.name : "",
+              phone: customer.data.phone ?? "",
+              email: customer.data.email ?? "",
+              isActive: customer.data.is_active,
+            }
+          : null,
+      assignees: assignments.data.map((item) => ({ userId: item.user_id, name: person(item.user_id) })),
+      notes: notes.data.map((item) => ({
+        id: item.id,
+        author: person(item.author_id),
+        body: item.body,
+        createdAt: item.created_at,
+      })),
+      activity: activity.data.map((item) => ({
+        id: item.id,
+        actor: person(item.actor_id),
+        description: describe(item.event_type, item.details),
+        time: item.created_at,
+      })),
+    },
+  };
+}
+
+/** Customers and active team members to choose from on the job form. Managers only. */
+export async function loadJobOptions(db: Db, userId: string, businessId: string): Promise<JobOptions> {
+  const role = await requireActiveMembership(db, userId, businessId);
+  if (isDemoBusiness(businessId) || role === "field_employee") return { customers: [], employees: [] };
+  const [customers, members] = await Promise.all([
+    db
+      .from("customers")
+      .select("id, customer_type, name, contact_name, is_active")
+      .eq("business_id", businessId)
+      .order("name")
+      .limit(1000),
+    db
+      .from("memberships")
+      .select("user_id, role")
+      .eq("business_id", businessId)
+      .eq("status", "active")
+      .order("created_at")
+      .limit(1000),
+  ]);
+  if (customers.error) fail("customers", customers.error);
+  if (members.error) fail("the team", members.error);
+  const names = await profileNames(db, members.data.map((row) => row.user_id));
+  return {
+    customers: customers.data.map((row) => ({
+      id: row.id,
+      label: customerLabel(customerNames(row)),
+      isActive: row.is_active,
+    })),
+    employees: members.data.map((row) => ({
+      userId: row.user_id,
+      name: names.get(row.user_id) ?? "Team member",
+      role: roleLabels[row.role],
+    })),
+  };
+}
+
+async function jobManagerBlock(db: Db, userId: string, businessId: string): Promise<string | null> {
+  const role = await requireActiveMembership(db, userId, businessId);
+  if (isDemoBusiness(businessId)) return DEMO_JOBS_READ_ONLY;
+  return role === "field_employee" ? JOB_MANAGERS_ONLY : null;
+}
+
+/** Every chosen person must be an active member of this business. */
+async function ineligibleAssignee(db: Db, businessId: string, ids: string[]): Promise<string | null> {
+  if (ids.length === 0) return null;
+  const members = await db
+    .from("memberships")
+    .select("user_id")
+    .eq("business_id", businessId)
+    .eq("status", "active")
+    .in("user_id", ids);
+  if (members.error) fail("the team", members.error);
+  const active = new Set(members.data.map((row) => row.user_id));
+  return ids.every((id) => active.has(id))
+    ? null
+    : "One of the selected employees is not an active member of this business.";
+}
+
+/** Makes the job's assignments match the chosen people, adding and removing only what changed. */
+async function syncAssignments(db: Db, businessId: string, jobId: string, ids: string[]): Promise<boolean> {
+  const wanted = new Set(ids);
+  const existing = await db.from("job_assignments").select("user_id").eq("business_id", businessId).eq("job_id", jobId);
+  if (existing.error) {
+    console.error(`[data] read assignments: ${existing.error.message}`);
+    return false;
+  }
+  const current = new Set(existing.data.map((row) => row.user_id));
+  const add = [...wanted].filter((id) => !current.has(id));
+  const remove = [...current].filter((id) => !wanted.has(id));
+  if (add.length > 0) {
+    const added = await db
+      .from("job_assignments")
+      .insert(add.map((id) => ({ business_id: businessId, job_id: jobId, user_id: id })));
+    if (added.error) {
+      console.error(`[data] add assignments: ${added.error.message}`);
+      return false;
+    }
+  }
+  if (remove.length > 0) {
+    const removed = await db
+      .from("job_assignments")
+      .delete()
+      .eq("business_id", businessId)
+      .eq("job_id", jobId)
+      .in("user_id", remove);
+    if (removed.error) {
+      console.error(`[data] remove assignments: ${removed.error.message}`);
+      return false;
+    }
+  }
+  return true;
+}
+
+/** Creates a job, or changes one when jobId is given. The database assigns the job number. */
+export async function saveJob(
+  db: Db,
+  userId: string,
+  businessId: string,
+  input: JobInput,
+  jobId?: string,
+): Promise<JobWriteResult> {
+  const blocked = await jobManagerBlock(db, userId, businessId);
+  if (blocked) return { ok: false, message: blocked };
+
+  const [customer, current] = await Promise.all([
+    db.from("customers").select("id, is_active").eq("business_id", businessId).eq("id", input.customerId).maybeSingle(),
+    jobId
+      ? db.from("jobs").select("customer_id").eq("business_id", businessId).eq("id", jobId).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+  ]);
+  if (customer.error) fail("the customer", customer.error);
+  if (current.error) fail("the job", current.error);
+  if (jobId && !current.data) return { ok: false, message: JOB_GONE };
+  if (!customer.data) return { ok: false, message: "Choose one of your customers." };
+  // A job may keep a customer who was deactivated later, but not move to an inactive one.
+  if (!customer.data.is_active && current.data?.customer_id !== input.customerId) {
+    return { ok: false, message: "That customer is inactive. Reactivate them or choose another customer." };
+  }
+  const ineligible = await ineligibleAssignee(db, businessId, input.assigneeIds);
+  if (ineligible) return { ok: false, message: ineligible };
+
+  const columns = {
+    title: input.title,
+    customer_id: input.customerId,
+    description: input.description === "" ? null : input.description,
+    status: input.status,
+    scheduled_start: input.scheduledStart,
+    scheduled_end: input.scheduledEnd,
+  };
+  const saved = jobId
+    ? await db.from("jobs").update(columns).eq("business_id", businessId).eq("id", jobId).select("id")
+    : // job_number is a placeholder: the database replaces it with the business's next number.
+      await db.from("jobs").insert({ ...columns, business_id: businessId, job_number: 0 }).select("id");
+  if (saved.error) {
+    console.error(`[data] save job: ${saved.error.message}`);
+    return { ok: false, message: "We couldn't save this job. Please try again." };
+  }
+  const row = saved.data[0];
+  if (!row) return { ok: false, message: JOB_GONE };
+  const assigned = await syncAssignments(db, businessId, row.id, input.assigneeIds);
+  return assigned
+    ? { ok: true, id: row.id }
+    : { ok: true, id: row.id, notice: "The job was saved, but the assignments were not. Check them on the job." };
+}
+
+/** Changes a job's status. The database decides which moves a field employee may make. */
+export async function setJobStatus(
+  db: Db,
+  userId: string,
+  businessId: string,
+  jobId: string,
+  status: JobStatus,
+): Promise<JobWriteResult> {
+  await requireActiveMembership(db, userId, businessId);
+  if (isDemoBusiness(businessId)) return { ok: false, message: DEMO_JOBS_READ_ONLY };
+  const saved = await db.from("jobs").update({ status }).eq("business_id", businessId).eq("id", jobId).select("id");
+  if (saved.error) {
+    if (saved.error.code === "42501") {
+      return { ok: false, message: `You aren't allowed to mark this job as ${statusText[status]}.` };
+    }
+    console.error(`[data] job status: ${saved.error.message}`);
+    return { ok: false, message: "We couldn't change the status. Please try again." };
+  }
+  const row = saved.data[0];
+  return row ? { ok: true, id: row.id } : { ok: false, message: JOB_GONE };
+}
+
+/** Adds an internal note as the signed-in person. Notes are never edited or removed here. */
+export async function addJobNote(
+  db: Db,
+  userId: string,
+  businessId: string,
+  jobId: string,
+  body: string,
+): Promise<JobWriteResult> {
+  await requireActiveMembership(db, userId, businessId);
+  if (isDemoBusiness(businessId)) return { ok: false, message: DEMO_JOBS_READ_ONLY };
+  const saved = await db
+    .from("job_notes")
+    .insert({ business_id: businessId, job_id: jobId, author_id: userId, body })
+    .select("id");
+  if (saved.error) {
+    if (saved.error.code === "42501" || saved.error.code === "23503") return { ok: false, message: JOB_GONE };
+    console.error(`[data] job note: ${saved.error.message}`);
+    return { ok: false, message: "We couldn't save your note. Please try again." };
+  }
+  const row = saved.data[0];
+  return row ? { ok: true, id: row.id } : { ok: false, message: JOB_GONE };
+}
+
+export async function setJobAssignments(
+  db: Db,
+  userId: string,
+  businessId: string,
+  jobId: string,
+  assigneeIds: string[],
+): Promise<JobWriteResult> {
+  const blocked = await jobManagerBlock(db, userId, businessId);
+  if (blocked) return { ok: false, message: blocked };
+  const job = await db.from("jobs").select("id").eq("business_id", businessId).eq("id", jobId).maybeSingle();
+  if (job.error) fail("the job", job.error);
+  if (!job.data) return { ok: false, message: JOB_GONE };
+  const ineligible = await ineligibleAssignee(db, businessId, assigneeIds);
+  if (ineligible) return { ok: false, message: ineligible };
+  return (await syncAssignments(db, businessId, jobId, assigneeIds))
+    ? { ok: true, id: jobId }
+    : { ok: false, message: "We couldn't save the assignments. Please try again." };
 }

@@ -195,7 +195,21 @@ function CustomerPage() {
             </dl>
           </Panel>
 
-          <Panel title="Jobs" description={`${customer.jobs.length} for this customer`}>
+          <Panel
+            title="Jobs"
+            description={`${customer.jobs.length} for this customer`}
+            action={
+              canManage && customer.isActive ? (
+                <Link
+                  to="/jobs/new"
+                  search={{ customer: customerId }}
+                  className="text-xs font-medium text-primary hover:underline"
+                >
+                  New job
+                </Link>
+              ) : undefined
+            }
+          >
             {customer.jobs.length === 0 ? (
               <EmptyState>No jobs for this customer yet.</EmptyState>
             ) : (
@@ -211,7 +225,13 @@ function CustomerPage() {
                   {customer.jobs.map((job) => (
                     <TableRow key={job.id}>
                       <TableCell className="pl-4 sm:pl-5">
-                        <p className="font-medium text-card-foreground">{job.title}</p>
+                        <Link
+                          to="/jobs/$jobId"
+                          params={{ jobId: job.id }}
+                          className="font-medium text-card-foreground hover:text-primary hover:underline"
+                        >
+                          {job.title}
+                        </Link>
                         <p className="text-xs text-muted-foreground">{job.number}</p>
                       </TableCell>
                       <TableCell>

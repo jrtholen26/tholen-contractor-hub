@@ -1,3 +1,5 @@
+import { Link } from "@tanstack/react-router";
+
 import { EmptyState } from "@/components/common/empty-state";
 import { JobStatusBadge } from "@/components/common/status-badge";
 import {
@@ -11,8 +13,8 @@ import {
 import type { Job } from "@/lib/data/types";
 
 /** Jobs list used by the dashboard's recent jobs panel and the Jobs page. */
-export function JobsTable({ jobs }: { jobs: Job[] }) {
-  if (jobs.length === 0) return <EmptyState>No jobs yet.</EmptyState>;
+export function JobsTable({ jobs, empty = "No jobs yet." }: { jobs: Job[]; empty?: string }) {
+  if (jobs.length === 0) return <EmptyState>{empty}</EmptyState>;
   return (
     <Table>
       <TableHeader>
@@ -27,17 +29,25 @@ export function JobsTable({ jobs }: { jobs: Job[] }) {
       <TableBody>
         {jobs.map((job) => (
           <TableRow key={job.id}>
-            <TableCell className="pl-4 sm:pl-5">
-              <p className="font-medium text-card-foreground">{job.title}</p>
-              <p className="text-xs text-muted-foreground">
+            <TableCell className="w-2/5 max-w-0 pl-4 sm:pl-5">
+              <Link
+                to="/jobs/$jobId"
+                params={{ jobId: job.id }}
+                className="block truncate font-medium text-card-foreground hover:text-primary hover:underline"
+              >
+                {job.title}
+              </Link>
+              <p className="truncate text-xs text-muted-foreground">
                 {job.number}
                 <span className="md:hidden"> · {job.customer}</span>
               </p>
+              <p className="truncate text-xs text-muted-foreground sm:hidden">{job.scheduledFor}</p>
+              <p className="truncate text-xs text-muted-foreground lg:hidden">{job.assignee}</p>
             </TableCell>
             <TableCell className="hidden text-muted-foreground md:table-cell">
               {job.customer}
             </TableCell>
-            <TableCell>
+            <TableCell className="w-px">
               <JobStatusBadge status={job.status} />
             </TableCell>
             <TableCell className="hidden text-muted-foreground lg:table-cell">

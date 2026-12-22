@@ -10,6 +10,7 @@ const job = (id: string, status: JobStatus): Job => ({
   customer: "Customer",
   status,
   assignee: "Someone",
+  scheduledStart: null,
   scheduledFor: "Today",
 });
 

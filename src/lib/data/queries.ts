@@ -6,6 +6,8 @@ import {
   getCustomers,
   getDashboard,
   getEmployees,
+  getJob,
+  getJobOptions,
   getJobs,
   getWorkspace,
 } from "./repository";
@@ -24,6 +26,10 @@ export const dashboardQuery = (businessId: string) =>
   queryOptions({ queryKey: ["business", businessId, "dashboard"], queryFn: () => getDashboard(businessId) });
 export const jobsQuery = (businessId: string) =>
   queryOptions({ queryKey: ["business", businessId, "jobs"], queryFn: () => getJobs(businessId) });
+export const jobQuery = (businessId: string, jobId: string) =>
+  queryOptions({ queryKey: ["business", businessId, "jobs", jobId], queryFn: () => getJob(businessId, jobId) });
+export const jobOptionsQuery = (businessId: string) =>
+  queryOptions({ queryKey: ["business", businessId, "job-options"], queryFn: () => getJobOptions(businessId) });
 export const customersQuery = (businessId: string) =>
   queryOptions({ queryKey: ["business", businessId, "customers"], queryFn: () => getCustomers(businessId) });
 export const customerQuery = (businessId: string, customerId: string) =>

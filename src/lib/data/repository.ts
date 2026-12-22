@@ -13,14 +13,22 @@ import {
   fetchCustomers,
   fetchDashboard,
   fetchEmployees,
+  fetchJob,
+  fetchJobOptions,
   fetchJobs,
   fetchWorkspace,
   submitCustomer,
   submitCustomerRemoval,
   submitCustomerStatus,
+  submitJob,
+  submitJobAssignments,
+  submitJobNote,
+  submitJobStatus,
   submitOnboarding,
 } from "./business.functions";
 import type { CustomerInput, CustomerWriteResult } from "./customers";
+import type { JobInput, JobWriteResult } from "./jobs";
+import type { JobDetail, JobOptions, JobStatus } from "./types";
 import type { Customer, CustomerDetail, DashboardData, Employee, Job, Workspace } from "./types";
 
 const scheduleText = (iso: string) =>
@@ -43,6 +51,47 @@ export function getWorkspace(businessId: string): Promise<Workspace> {
 export async function getJobs(businessId: string): Promise<Job[]> {
   const { isDemo, jobs } = await fetchJobs({ data: { businessId } });
   return isDemo ? jobs : jobs.map(withSchedule);
+}
+
+/** "Tue, Dec 22, 8:00 AM – 10:30 AM" from the exact start and optional end. */
+function scheduleRange(start: string | null, end: string | null) {
+  if (!start) return "Not scheduled";
+  return end ? `${scheduleText(start)} – ${format(new Date(end), "h:mm a")}` : scheduleText(start);
+}
+
+export async function getJob(businessId: string, jobId: string): Promise<JobDetail> {
+  const { isDemo, job } = await fetchJob({ data: { businessId, jobId } });
+  if (!job) throw notFound();
+  if (isDemo) return job;
+  return {
+    ...job,
+    scheduledFor: scheduleRange(job.scheduledStart, job.scheduledEnd),
+    notes: job.notes.map((note) => ({ ...note, createdAt: format(new Date(note.createdAt), "MMM d, yyyy, h:mm a") })),
+    activity: job.activity.map((item) => ({
+      ...item,
+      time: formatDistanceToNow(new Date(item.time), { addSuffix: true }),
+    })),
+  };
+}
+
+export function getJobOptions(businessId: string): Promise<JobOptions> {
+  return fetchJobOptions({ data: { businessId } });
+}
+
+export function saveJob(businessId: string, values: JobInput, jobId?: string): Promise<JobWriteResult> {
+  return submitJob({ data: jobId ? { businessId, jobId, values } : { businessId, values } });
+}
+
+export function setJobStatus(businessId: string, jobId: string, status: JobStatus): Promise<JobWriteResult> {
+  return submitJobStatus({ data: { businessId, jobId, status } });
+}
+
+export function addJobNote(businessId: string, jobId: string, body: string): Promise<JobWriteResult> {
+  return submitJobNote({ data: { businessId, jobId, body } });
+}
+
+export function setJobAssignments(businessId: string, jobId: string, assigneeIds: string[]): Promise<JobWriteResult> {
+  return submitJobAssignments({ data: { businessId, jobId, assigneeIds } });
 }
 
 export async function getCustomers(businessId: string): Promise<Customer[]> {

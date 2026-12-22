@@ -1,6 +1,7 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Plus, Search } from "lucide-react";
+import { useState } from "react";
 import { z } from "zod";
 
 import { EmptyState } from "@/components/common/empty-state";
@@ -61,12 +62,18 @@ function CustomersPage() {
   const canManage = !workspace.isDemo && membership.role !== "field_employee";
   const shown = filterCustomers(customers, query, status);
 
-  const show = (next: { q: string; status: CustomerStatusFilter }) =>
+  // The search box keeps its own text so fast typing is never lost; every change is applied to
+  // the address's latest filters, so two quick changes never overwrite each other.
+  const [text, setText] = useState(query);
+  const show = (change: { q?: string; status?: CustomerStatusFilter }) =>
     void navigate({
       to: ".",
-      search: {
-        ...(next.q ? { q: next.q } : {}),
-        ...(next.status !== "all" ? { status: next.status } : {}),
+      search: (previous) => {
+        const next = { q: previous.q ?? "", status: toStatusFilter(previous.status), ...change };
+        return {
+          ...(next.q ? { q: next.q } : {}),
+          ...(next.status !== "all" ? { status: next.status } : {}),
+        };
       },
       replace: true,
     });
@@ -126,11 +133,14 @@ function CustomersPage() {
                 aria-label="Search customers"
                 placeholder="Search by name, company, email or phone"
                 className="pl-9"
-                value={query}
-                onChange={(event) => show({ q: event.target.value, status })}
+                value={text}
+                onChange={(event) => {
+                  setText(event.target.value);
+                  show({ q: event.target.value });
+                }}
               />
             </div>
-            <Select value={status} onValueChange={(value) => show({ q: query, status: toStatusFilter(value) })}>
+            <Select value={status} onValueChange={(value) => show({ status: toStatusFilter(value) })}>
               <SelectTrigger aria-label="Filter by status" className="w-full">
                 <SelectValue />
               </SelectTrigger>
