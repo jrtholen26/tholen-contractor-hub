@@ -35,3 +35,5 @@ use the editor.
 - `__root.tsx` wraps every page in `AppShell` except paths under `/auth`, which use `AuthLayout`. Why: one persistent sidebar/header without a second route claiming `/`.
 - Dark-only theme: palette tokens live on `:root` in `src/styles.css`; no light theme or `.dark` block. Why: the product spec fixes a single dark palette.
 - Shared UI goes in `src/components/{common,layout,dashboard}`; route files only compose them. Why: the spec asks for reusable components and a modular structure.
+- SECURITY DEFINER authorization helpers live in the `private` schema and take no user id (they answer for `auth.uid()` only); `public` holds only SECURITY INVOKER entry points such as `register_business`. Why: the Data API exposes `public`, and RLS policies must consult memberships without recursion.
+- Access rules are covered by live tests in `src/test/database/` that sign in real test users against the connected Supabase project and clean up after themselves; extend them whenever a policy, grant or trigger changes. Why: tenant isolation may only be claimed from passing cross-business tests.

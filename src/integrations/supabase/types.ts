@@ -485,15 +485,6 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      can_view_profile: { Args: { _profile_id: string }; Returns: boolean }
-      current_business_role: {
-        Args: { _business_id: string }
-        Returns: Database["public"]["Enums"]["membership_role"]
-      }
-      is_assigned_to_job: { Args: { _job_id: string }; Returns: boolean }
-      is_business_manager: { Args: { _business_id: string }; Returns: boolean }
-      is_business_member: { Args: { _business_id: string }; Returns: boolean }
-      is_business_owner: { Args: { _business_id: string }; Returns: boolean }
       register_business: { Args: { _name: string }; Returns: string }
     }
     Enums: {
