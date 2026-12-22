@@ -86,6 +86,7 @@ export type Database = {
           customer_type: Database["public"]["Enums"]["customer_type"]
           email: string | null
           id: string
+          is_active: boolean
           name: string
           notes: string | null
           phone: string | null
@@ -105,6 +106,7 @@ export type Database = {
           customer_type?: Database["public"]["Enums"]["customer_type"]
           email?: string | null
           id?: string
+          is_active?: boolean
           name: string
           notes?: string | null
           phone?: string | null
@@ -123,6 +125,7 @@ export type Database = {
           customer_type?: Database["public"]["Enums"]["customer_type"]
           email?: string | null
           id?: string
+          is_active?: boolean
           name?: string
           notes?: string | null
           phone?: string | null

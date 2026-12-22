@@ -19,12 +19,15 @@ import { Route as AuthIndexRouteImport } from './routes/auth/index'
 import { Route as AuthForgotPasswordRouteImport } from './routes/auth/forgot-password'
 import { Route as AuthRegisterRouteImport } from './routes/auth/register'
 import { Route as AuthenticatedBusinessIndexRouteImport } from './routes/_authenticated/_business/index'
-import { Route as AuthenticatedBusinessCustomersRouteImport } from './routes/_authenticated/_business/customers'
 import { Route as AuthenticatedBusinessEmployeesRouteImport } from './routes/_authenticated/_business/employees'
 import { Route as AuthenticatedBusinessJobsRouteImport } from './routes/_authenticated/_business/jobs'
 import { Route as AuthenticatedBusinessReportsRouteImport } from './routes/_authenticated/_business/reports'
 import { Route as AuthenticatedBusinessScheduleRouteImport } from './routes/_authenticated/_business/schedule'
 import { Route as AuthenticatedBusinessSettingsRouteImport } from './routes/_authenticated/_business/settings'
+import { Route as AuthenticatedBusinessCustomersIndexRouteImport } from './routes/_authenticated/_business/customers/index'
+import { Route as AuthenticatedBusinessCustomersNewRouteImport } from './routes/_authenticated/_business/customers/new'
+import { Route as AuthenticatedBusinessCustomersCustomerIdIndexRouteImport } from './routes/_authenticated/_business/customers/$customerId/index'
+import { Route as AuthenticatedBusinessCustomersCustomerIdEditRouteImport } from './routes/_authenticated/_business/customers/$customerId/edit'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
@@ -77,12 +80,6 @@ const AuthenticatedBusinessIndexRoute =
     path: '/',
     getParentRoute: () => AuthenticatedBusinessRouteRoute,
   } as any)
-const AuthenticatedBusinessCustomersRoute =
-  AuthenticatedBusinessCustomersRouteImport.update({
-    id: '/customers',
-    path: '/customers',
-    getParentRoute: () => AuthenticatedBusinessRouteRoute,
-  } as any)
 const AuthenticatedBusinessEmployeesRoute =
   AuthenticatedBusinessEmployeesRouteImport.update({
     id: '/employees',
@@ -113,6 +110,30 @@ const AuthenticatedBusinessSettingsRoute =
     path: '/settings',
     getParentRoute: () => AuthenticatedBusinessRouteRoute,
   } as any)
+const AuthenticatedBusinessCustomersIndexRoute =
+  AuthenticatedBusinessCustomersIndexRouteImport.update({
+    id: '/customers/',
+    path: '/customers/',
+    getParentRoute: () => AuthenticatedBusinessRouteRoute,
+  } as any)
+const AuthenticatedBusinessCustomersNewRoute =
+  AuthenticatedBusinessCustomersNewRouteImport.update({
+    id: '/customers/new',
+    path: '/customers/new',
+    getParentRoute: () => AuthenticatedBusinessRouteRoute,
+  } as any)
+const AuthenticatedBusinessCustomersCustomerIdIndexRoute =
+  AuthenticatedBusinessCustomersCustomerIdIndexRouteImport.update({
+    id: '/customers/$customerId/',
+    path: '/customers/$customerId/',
+    getParentRoute: () => AuthenticatedBusinessRouteRoute,
+  } as any)
+const AuthenticatedBusinessCustomersCustomerIdEditRoute =
+  AuthenticatedBusinessCustomersCustomerIdEditRouteImport.update({
+    id: '/customers/$customerId/edit',
+    path: '/customers/$customerId/edit',
+    getParentRoute: () => AuthenticatedBusinessRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedBusinessIndexRoute
@@ -123,12 +144,15 @@ export interface FileRoutesByFullPath {
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/register': typeof AuthRegisterRoute
   '/auth/': typeof AuthIndexRoute
-  '/customers': typeof AuthenticatedBusinessCustomersRoute
   '/employees': typeof AuthenticatedBusinessEmployeesRoute
   '/jobs': typeof AuthenticatedBusinessJobsRoute
   '/reports': typeof AuthenticatedBusinessReportsRoute
   '/schedule': typeof AuthenticatedBusinessScheduleRoute
   '/settings': typeof AuthenticatedBusinessSettingsRoute
+  '/customers/new': typeof AuthenticatedBusinessCustomersNewRoute
+  '/customers/': typeof AuthenticatedBusinessCustomersIndexRoute
+  '/customers/$customerId/edit': typeof AuthenticatedBusinessCustomersCustomerIdEditRoute
+  '/customers/$customerId/': typeof AuthenticatedBusinessCustomersCustomerIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof AuthenticatedBusinessIndexRoute
@@ -138,12 +162,15 @@ export interface FileRoutesByTo {
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/register': typeof AuthRegisterRoute
   '/auth': typeof AuthIndexRoute
-  '/customers': typeof AuthenticatedBusinessCustomersRoute
   '/employees': typeof AuthenticatedBusinessEmployeesRoute
   '/jobs': typeof AuthenticatedBusinessJobsRoute
   '/reports': typeof AuthenticatedBusinessReportsRoute
   '/schedule': typeof AuthenticatedBusinessScheduleRoute
   '/settings': typeof AuthenticatedBusinessSettingsRoute
+  '/customers/new': typeof AuthenticatedBusinessCustomersNewRoute
+  '/customers': typeof AuthenticatedBusinessCustomersIndexRoute
+  '/customers/$customerId/edit': typeof AuthenticatedBusinessCustomersCustomerIdEditRoute
+  '/customers/$customerId': typeof AuthenticatedBusinessCustomersCustomerIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -156,13 +183,16 @@ export interface FileRoutesById {
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/register': typeof AuthRegisterRoute
   '/auth/': typeof AuthIndexRoute
-  '/_authenticated/_business/customers': typeof AuthenticatedBusinessCustomersRoute
   '/_authenticated/_business/employees': typeof AuthenticatedBusinessEmployeesRoute
   '/_authenticated/_business/jobs': typeof AuthenticatedBusinessJobsRoute
   '/_authenticated/_business/reports': typeof AuthenticatedBusinessReportsRoute
   '/_authenticated/_business/schedule': typeof AuthenticatedBusinessScheduleRoute
   '/_authenticated/_business/settings': typeof AuthenticatedBusinessSettingsRoute
   '/_authenticated/_business/': typeof AuthenticatedBusinessIndexRoute
+  '/_authenticated/_business/customers/new': typeof AuthenticatedBusinessCustomersNewRoute
+  '/_authenticated/_business/customers/': typeof AuthenticatedBusinessCustomersIndexRoute
+  '/_authenticated/_business/customers/$customerId/edit': typeof AuthenticatedBusinessCustomersCustomerIdEditRoute
+  '/_authenticated/_business/customers/$customerId/': typeof AuthenticatedBusinessCustomersCustomerIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -175,12 +205,15 @@ export interface FileRouteTypes {
     | '/auth/forgot-password'
     | '/auth/register'
     | '/auth/'
-    | '/customers'
     | '/employees'
     | '/jobs'
     | '/reports'
     | '/schedule'
     | '/settings'
+    | '/customers/new'
+    | '/customers/'
+    | '/customers/$customerId/edit'
+    | '/customers/$customerId/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -190,12 +223,15 @@ export interface FileRouteTypes {
     | '/auth/forgot-password'
     | '/auth/register'
     | '/auth'
-    | '/customers'
     | '/employees'
     | '/jobs'
     | '/reports'
     | '/schedule'
     | '/settings'
+    | '/customers/new'
+    | '/customers'
+    | '/customers/$customerId/edit'
+    | '/customers/$customerId'
   id:
     | '__root__'
     | '/_authenticated'
@@ -207,13 +243,16 @@ export interface FileRouteTypes {
     | '/auth/forgot-password'
     | '/auth/register'
     | '/auth/'
-    | '/_authenticated/_business/customers'
     | '/_authenticated/_business/employees'
     | '/_authenticated/_business/jobs'
     | '/_authenticated/_business/reports'
     | '/_authenticated/_business/schedule'
     | '/_authenticated/_business/settings'
     | '/_authenticated/_business/'
+    | '/_authenticated/_business/customers/new'
+    | '/_authenticated/_business/customers/'
+    | '/_authenticated/_business/customers/$customerId/edit'
+    | '/_authenticated/_business/customers/$customerId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -294,13 +333,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedBusinessIndexRouteImport
       parentRoute: typeof AuthenticatedBusinessRouteRoute
     }
-    '/_authenticated/_business/customers': {
-      id: '/_authenticated/_business/customers'
-      path: '/customers'
-      fullPath: '/customers'
-      preLoaderRoute: typeof AuthenticatedBusinessCustomersRouteImport
-      parentRoute: typeof AuthenticatedBusinessRouteRoute
-    }
     '/_authenticated/_business/employees': {
       id: '/_authenticated/_business/employees'
       path: '/employees'
@@ -336,28 +368,66 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedBusinessSettingsRouteImport
       parentRoute: typeof AuthenticatedBusinessRouteRoute
     }
+    '/_authenticated/_business/customers/': {
+      id: '/_authenticated/_business/customers/'
+      path: '/customers'
+      fullPath: '/customers/'
+      preLoaderRoute: typeof AuthenticatedBusinessCustomersIndexRouteImport
+      parentRoute: typeof AuthenticatedBusinessRouteRoute
+    }
+    '/_authenticated/_business/customers/new': {
+      id: '/_authenticated/_business/customers/new'
+      path: '/customers/new'
+      fullPath: '/customers/new'
+      preLoaderRoute: typeof AuthenticatedBusinessCustomersNewRouteImport
+      parentRoute: typeof AuthenticatedBusinessRouteRoute
+    }
+    '/_authenticated/_business/customers/$customerId/': {
+      id: '/_authenticated/_business/customers/$customerId/'
+      path: '/customers/$customerId'
+      fullPath: '/customers/$customerId/'
+      preLoaderRoute: typeof AuthenticatedBusinessCustomersCustomerIdIndexRouteImport
+      parentRoute: typeof AuthenticatedBusinessRouteRoute
+    }
+    '/_authenticated/_business/customers/$customerId/edit': {
+      id: '/_authenticated/_business/customers/$customerId/edit'
+      path: '/customers/$customerId/edit'
+      fullPath: '/customers/$customerId/edit'
+      preLoaderRoute: typeof AuthenticatedBusinessCustomersCustomerIdEditRouteImport
+      parentRoute: typeof AuthenticatedBusinessRouteRoute
+    }
   }
 }
 
 interface AuthenticatedBusinessRouteRouteChildren {
-  AuthenticatedBusinessCustomersRoute: typeof AuthenticatedBusinessCustomersRoute
   AuthenticatedBusinessEmployeesRoute: typeof AuthenticatedBusinessEmployeesRoute
   AuthenticatedBusinessJobsRoute: typeof AuthenticatedBusinessJobsRoute
   AuthenticatedBusinessReportsRoute: typeof AuthenticatedBusinessReportsRoute
   AuthenticatedBusinessScheduleRoute: typeof AuthenticatedBusinessScheduleRoute
   AuthenticatedBusinessSettingsRoute: typeof AuthenticatedBusinessSettingsRoute
   AuthenticatedBusinessIndexRoute: typeof AuthenticatedBusinessIndexRoute
+  AuthenticatedBusinessCustomersNewRoute: typeof AuthenticatedBusinessCustomersNewRoute
+  AuthenticatedBusinessCustomersIndexRoute: typeof AuthenticatedBusinessCustomersIndexRoute
+  AuthenticatedBusinessCustomersCustomerIdEditRoute: typeof AuthenticatedBusinessCustomersCustomerIdEditRoute
+  AuthenticatedBusinessCustomersCustomerIdIndexRoute: typeof AuthenticatedBusinessCustomersCustomerIdIndexRoute
 }
 
 const AuthenticatedBusinessRouteRouteChildren: AuthenticatedBusinessRouteRouteChildren =
   {
-    AuthenticatedBusinessCustomersRoute: AuthenticatedBusinessCustomersRoute,
     AuthenticatedBusinessEmployeesRoute: AuthenticatedBusinessEmployeesRoute,
     AuthenticatedBusinessJobsRoute: AuthenticatedBusinessJobsRoute,
     AuthenticatedBusinessReportsRoute: AuthenticatedBusinessReportsRoute,
     AuthenticatedBusinessScheduleRoute: AuthenticatedBusinessScheduleRoute,
     AuthenticatedBusinessSettingsRoute: AuthenticatedBusinessSettingsRoute,
     AuthenticatedBusinessIndexRoute: AuthenticatedBusinessIndexRoute,
+    AuthenticatedBusinessCustomersNewRoute:
+      AuthenticatedBusinessCustomersNewRoute,
+    AuthenticatedBusinessCustomersIndexRoute:
+      AuthenticatedBusinessCustomersIndexRoute,
+    AuthenticatedBusinessCustomersCustomerIdEditRoute:
+      AuthenticatedBusinessCustomersCustomerIdEditRoute,
+    AuthenticatedBusinessCustomersCustomerIdIndexRoute:
+      AuthenticatedBusinessCustomersCustomerIdIndexRoute,
   }
 
 const AuthenticatedBusinessRouteRouteWithChildren =

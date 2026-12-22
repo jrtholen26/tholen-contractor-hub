@@ -44,11 +44,31 @@ export interface Job {
 
 export interface Customer {
   id: string;
+  /** The person: the customer themselves, or the contact at a company. */
   name: string;
-  contact: string;
+  /** Empty for a customer without a company. */
+  company: string;
   phone: string;
+  email: string;
   city: string;
-  openJobs: number;
+  isActive: boolean;
+}
+
+export interface CustomerJob {
+  id: string;
+  number: string;
+  title: string;
+  status: JobStatus;
+  scheduledFor: string;
+}
+
+export interface CustomerDetail extends Customer {
+  addressLine1: string;
+  addressLine2: string;
+  state: string;
+  postalCode: string;
+  notes: string;
+  jobs: CustomerJob[];
 }
 
 export interface Employee {

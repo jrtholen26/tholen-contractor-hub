@@ -21,10 +21,18 @@ import {
   demoUpcoming,
   demoWorkspace,
 } from "./demo-data";
+import {
+  customerColumns,
+  customerLabel,
+  customerNames,
+  type CustomerInput,
+  type CustomerWriteResult,
+} from "./customers";
 import { summarizeJobs } from "./summary";
 import type {
   ActivityItem,
   Customer,
+  CustomerDetail,
   DashboardSummary,
   Employee,
   Job,
@@ -38,6 +46,7 @@ type Db = SupabaseClient<Database>;
 /** Responses carry isDemo so the browser knows whether dates are ready-made demo text. */
 export interface JobsResult { isDemo: boolean; jobs: Job[] }
 export interface CustomersResult { isDemo: boolean; customers: Customer[] }
+export interface CustomerResult { isDemo: boolean; customer: CustomerDetail | null }
 export interface EmployeesResult { isDemo: boolean; employees: Employee[] }
 export interface DashboardResult {
   isDemo: boolean;
@@ -271,35 +280,186 @@ export async function loadJobs(db: Db, userId: string, businessId: string): Prom
   return { isDemo: false, jobs: (await readJobs(db, businessId)).map(toJob) };
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DEMO_READ_ONLY = "Demonstration customers are fictional and can't be changed.";
+const MANAGERS_ONLY = "Only owners and office managers can change customers.";
+const CUSTOMER_GONE = "That customer no longer exists.";
+const HAS_JOBS =
+  "This customer has jobs, so it can't be deleted. Deactivate the customer instead to keep the job history.";
+
 export async function loadCustomers(db: Db, userId: string, businessId: string): Promise<CustomersResult> {
   await requireActiveMembership(db, userId, businessId);
   if (isDemoBusiness(businessId)) return { isDemo: true, customers: demoCustomers };
-  const [customers, jobs] = await Promise.all([
-    db
-      .from("customers")
-      .select("id, name, contact_name, phone, city")
-      .eq("business_id", businessId)
-      .order("name")
-      .limit(1000),
-    db.from("jobs").select("customer_id, status").eq("business_id", businessId).limit(1000),
-  ]);
+  // Row level security narrows this further: field employees get only their assigned jobs' customers.
+  const customers = await db
+    .from("customers")
+    .select("id, customer_type, name, contact_name, phone, email, city, is_active")
+    .eq("business_id", businessId)
+    .order("name")
+    .limit(1000);
   if (customers.error) fail("customers", customers.error);
-  if (jobs.error) fail("jobs", jobs.error);
-  const open = new Map<string, number>();
-  for (const job of jobs.data) {
-    if (!CLOSED.includes(job.status)) open.set(job.customer_id, (open.get(job.customer_id) ?? 0) + 1);
-  }
   return {
     isDemo: false,
     customers: customers.data.map((row) => ({
       id: row.id,
-      name: row.name,
-      contact: row.contact_name ?? "",
+      ...customerNames(row),
       phone: row.phone ?? "",
+      email: row.email ?? "",
       city: row.city ?? "",
-      openJobs: open.get(row.id) ?? 0,
+      isActive: row.is_active,
     })),
   };
+}
+
+/** One customer with its jobs; null when it does not exist in this business (or is not visible). */
+export async function loadCustomer(
+  db: Db,
+  userId: string,
+  businessId: string,
+  customerId: string,
+): Promise<CustomerResult> {
+  await requireActiveMembership(db, userId, businessId);
+  if (isDemoBusiness(businessId)) {
+    const found = demoCustomers.find((customer) => customer.id === customerId);
+    if (!found) return { isDemo: true, customer: null };
+    const label = customerLabel(found);
+    return {
+      isDemo: true,
+      customer: {
+        ...found,
+        addressLine1: "",
+        addressLine2: "",
+        state: "IA",
+        postalCode: "",
+        notes: "",
+        jobs: demoJobs
+          .filter((job) => job.customer === label)
+          .map(({ id, number, title, status, scheduledFor }) => ({ id, number, title, status, scheduledFor })),
+      },
+    };
+  }
+  if (!UUID.test(customerId)) return { isDemo: false, customer: null };
+
+  const [customer, jobs] = await Promise.all([
+    db
+      .from("customers")
+      .select(
+        "id, customer_type, name, contact_name, phone, email, address_line1, address_line2, city, state, postal_code, notes, is_active",
+      )
+      .eq("business_id", businessId)
+      .eq("id", customerId)
+      .maybeSingle(),
+    db
+      .from("jobs")
+      .select("id, job_number, title, status, scheduled_start")
+      .eq("business_id", businessId)
+      .eq("customer_id", customerId)
+      .order("created_at", { ascending: false })
+      .limit(500),
+  ]);
+  if (customer.error) fail("the customer", customer.error);
+  if (jobs.error) fail("the customer's jobs", jobs.error);
+  const row = customer.data;
+  if (!row) return { isDemo: false, customer: null };
+  return {
+    isDemo: false,
+    customer: {
+      id: row.id,
+      ...customerNames(row),
+      phone: row.phone ?? "",
+      email: row.email ?? "",
+      addressLine1: row.address_line1 ?? "",
+      addressLine2: row.address_line2 ?? "",
+      city: row.city ?? "",
+      state: row.state ?? "",
+      postalCode: row.postal_code ?? "",
+      notes: row.notes ?? "",
+      isActive: row.is_active,
+      jobs: jobs.data.map((job) => ({
+        id: job.id,
+        number: `J-${job.job_number}`,
+        title: job.title,
+        status: job.status,
+        scheduledFor: job.scheduled_start ?? "",
+      })),
+    },
+  };
+}
+
+/** Why this person may not change customers here, or null when they may. The database enforces the same. */
+async function customerWriteBlock(db: Db, userId: string, businessId: string): Promise<string | null> {
+  const role = await requireActiveMembership(db, userId, businessId);
+  if (isDemoBusiness(businessId)) return DEMO_READ_ONLY;
+  return role === "field_employee" ? MANAGERS_ONLY : null;
+}
+
+/** Adds a customer, or changes one when customerId is given. The business ID never comes from the record. */
+export async function saveCustomer(
+  db: Db,
+  userId: string,
+  businessId: string,
+  input: CustomerInput,
+  customerId?: string,
+): Promise<CustomerWriteResult> {
+  const blocked = await customerWriteBlock(db, userId, businessId);
+  if (blocked) return { ok: false, message: blocked };
+  const columns = customerColumns(input);
+  const saved = customerId
+    ? await db.from("customers").update(columns).eq("business_id", businessId).eq("id", customerId).select("id")
+    : await db.from("customers").insert({ ...columns, business_id: businessId }).select("id");
+  if (saved.error) {
+    console.error(`[data] save customer: ${saved.error.message}`);
+    return { ok: false, message: "We couldn't save this customer. Please try again." };
+  }
+  const row = saved.data[0];
+  return row ? { ok: true, id: row.id } : { ok: false, message: CUSTOMER_GONE };
+}
+
+export async function setCustomerActive(
+  db: Db,
+  userId: string,
+  businessId: string,
+  customerId: string,
+  active: boolean,
+): Promise<CustomerWriteResult> {
+  const blocked = await customerWriteBlock(db, userId, businessId);
+  if (blocked) return { ok: false, message: blocked };
+  const saved = await db
+    .from("customers")
+    .update({ is_active: active })
+    .eq("business_id", businessId)
+    .eq("id", customerId)
+    .select("id");
+  if (saved.error) {
+    console.error(`[data] customer status: ${saved.error.message}`);
+    return { ok: false, message: "We couldn't change this customer's status. Please try again." };
+  }
+  const row = saved.data[0];
+  return row ? { ok: true, id: row.id } : { ok: false, message: CUSTOMER_GONE };
+}
+
+/** Deletes a customer that has no jobs. The database itself refuses when jobs exist. */
+export async function deleteCustomer(
+  db: Db,
+  userId: string,
+  businessId: string,
+  customerId: string,
+): Promise<CustomerWriteResult> {
+  const blocked = await customerWriteBlock(db, userId, businessId);
+  if (blocked) return { ok: false, message: blocked };
+  const removed = await db
+    .from("customers")
+    .delete()
+    .eq("business_id", businessId)
+    .eq("id", customerId)
+    .select("id");
+  if (removed.error) {
+    if (removed.error.code === "23503") return { ok: false, message: HAS_JOBS };
+    console.error(`[data] delete customer: ${removed.error.message}`);
+    return { ok: false, message: "We couldn't delete this customer. Please try again." };
+  }
+  const row = removed.data[0];
+  return row ? { ok: true, id: row.id } : { ok: false, message: CUSTOMER_GONE };
 }
 
 export async function loadEmployees(db: Db, userId: string, businessId: string): Promise<EmployeesResult> {

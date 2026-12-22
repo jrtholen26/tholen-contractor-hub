@@ -1,6 +1,7 @@
 // The single data-access seam for screens (through the query options in ./queries.ts).
 // Every read goes to a server function that acts as the signed-in person and checks their
 // membership of the business; this module only turns raw dates into display text.
+import { notFound } from "@tanstack/react-router";
 import { format, formatDistanceToNow } from "date-fns";
 
 import type { OnboardingInput } from "@/lib/auth/schemas";
@@ -8,14 +9,19 @@ import type { OnboardingInput } from "@/lib/auth/schemas";
 import type { AccessContext } from "./access";
 import {
   fetchAccessContext,
+  fetchCustomer,
   fetchCustomers,
   fetchDashboard,
   fetchEmployees,
   fetchJobs,
   fetchWorkspace,
+  submitCustomer,
+  submitCustomerRemoval,
+  submitCustomerStatus,
   submitOnboarding,
 } from "./business.functions";
-import type { Customer, DashboardData, Employee, Job, Workspace } from "./types";
+import type { CustomerInput, CustomerWriteResult } from "./customers";
+import type { Customer, CustomerDetail, DashboardData, Employee, Job, Workspace } from "./types";
 
 const scheduleText = (iso: string) =>
   iso ? format(new Date(iso), "EEE, MMM d, h:mm a") : "Not scheduled";
@@ -41,6 +47,32 @@ export async function getJobs(businessId: string): Promise<Job[]> {
 
 export async function getCustomers(businessId: string): Promise<Customer[]> {
   return (await fetchCustomers({ data: { businessId } })).customers;
+}
+
+export async function getCustomer(businessId: string, customerId: string): Promise<CustomerDetail> {
+  const { isDemo, customer } = await fetchCustomer({ data: { businessId, customerId } });
+  if (!customer) throw notFound();
+  if (isDemo) return customer;
+  return {
+    ...customer,
+    jobs: customer.jobs.map((job) => ({ ...job, scheduledFor: scheduleText(job.scheduledFor) })),
+  };
+}
+
+export function saveCustomer(
+  businessId: string,
+  values: CustomerInput,
+  customerId?: string,
+): Promise<CustomerWriteResult> {
+  return submitCustomer({ data: customerId ? { businessId, customerId, values } : { businessId, values } });
+}
+
+export function setCustomerActive(businessId: string, customerId: string, active: boolean): Promise<CustomerWriteResult> {
+  return submitCustomerStatus({ data: { businessId, customerId, active } });
+}
+
+export function removeCustomer(businessId: string, customerId: string): Promise<CustomerWriteResult> {
+  return submitCustomerRemoval({ data: { businessId, customerId } });
 }
 
 export async function getEmployees(businessId: string): Promise<Employee[]> {

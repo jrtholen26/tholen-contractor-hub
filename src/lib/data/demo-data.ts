@@ -38,12 +38,12 @@ export const demoJobs: Job[] = [
 ];
 
 export const demoCustomers: Customer[] = [
-  { id: "c-1", name: "Hartwell Residence", contact: "Joan Hartwell", phone: "(555) 010-0111", city: "Cedar Falls", openJobs: 1 },
-  { id: "c-2", name: "Oakmont Dental", contact: "Dr. Neil Oakes", phone: "(555) 010-0127", city: "Waterloo", openJobs: 1 },
-  { id: "c-3", name: "Priya Nair", contact: "Priya Nair", phone: "(555) 010-0133", city: "Cedar Falls", openJobs: 1 },
-  { id: "c-4", name: "Bellamy Builders", contact: "Chris Bellamy", phone: "(555) 010-0158", city: "Hudson", openJobs: 2 },
-  { id: "c-5", name: "Tom Rasmussen", contact: "Tom Rasmussen", phone: "(555) 010-0164", city: "Evansdale", openJobs: 1 },
-  { id: "c-6", name: "Lakeside Bakery", contact: "Mina Castillo", phone: "(555) 010-0179", city: "Waterloo", openJobs: 2 },
+  { id: "c-1", name: "Joan Hartwell", company: "Hartwell Residence", phone: "(555) 010-0111", email: "joan@hartwell.example", city: "Cedar Falls", isActive: true },
+  { id: "c-2", name: "Dr. Neil Oakes", company: "Oakmont Dental", phone: "(555) 010-0127", email: "office@oakmontdental.example", city: "Waterloo", isActive: true },
+  { id: "c-3", name: "Priya Nair", company: "", phone: "(555) 010-0133", email: "priya.nair@mail.example", city: "Cedar Falls", isActive: true },
+  { id: "c-4", name: "Chris Bellamy", company: "Bellamy Builders", phone: "(555) 010-0158", email: "chris@bellamybuilders.example", city: "Hudson", isActive: true },
+  { id: "c-5", name: "Tom Rasmussen", company: "", phone: "(555) 010-0164", email: "", city: "Evansdale", isActive: false },
+  { id: "c-6", name: "Mina Castillo", company: "Lakeside Bakery", phone: "(555) 010-0179", email: "mina@lakesidebakery.example", city: "Waterloo", isActive: true },
 ];
 
 export const demoEmployees: Employee[] = [

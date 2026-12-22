@@ -2,6 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 
 import {
   getAccessContext,
+  getCustomer,
   getCustomers,
   getDashboard,
   getEmployees,
@@ -25,5 +26,12 @@ export const jobsQuery = (businessId: string) =>
   queryOptions({ queryKey: ["business", businessId, "jobs"], queryFn: () => getJobs(businessId) });
 export const customersQuery = (businessId: string) =>
   queryOptions({ queryKey: ["business", businessId, "customers"], queryFn: () => getCustomers(businessId) });
+export const customerQuery = (businessId: string, customerId: string) =>
+  queryOptions({
+    queryKey: ["business", businessId, "customers", customerId],
+    queryFn: () => getCustomer(businessId, customerId),
+  });
+/** Everything cached for one business: customer changes also show on jobs and the dashboard. */
+export const businessKey = (businessId: string) => ["business", businessId] as const;
 export const employeesQuery = (businessId: string) =>
   queryOptions({ queryKey: ["business", businessId, "employees"], queryFn: () => getEmployees(businessId) });

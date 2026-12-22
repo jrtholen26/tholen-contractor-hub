@@ -28,3 +28,11 @@ export function JobStatusBadge({ status }: { status: JobStatus }) {
   const { label, className } = jobStatus[status];
   return <Pill className={className}>{label}</Pill>;
 }
+
+export function CustomerStatusBadge({ active }: { active: boolean }) {
+  return active ? (
+    <Pill className="border-success/40 bg-success/10 text-success">Active</Pill>
+  ) : (
+    <Pill className="border-border bg-muted text-muted-foreground">Inactive</Pill>
+  );
+}
