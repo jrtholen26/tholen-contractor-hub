@@ -869,7 +869,7 @@ export type Database = {
     Enums: {
       customer_type: "residential" | "commercial"
       expense_category: "materials" | "other"
-      expense_status: "submitted" | "approved" | "rejected"
+      expense_status: "submitted" | "approved" | "rejected" | "voided"
       invitation_status: "pending" | "accepted" | "cancelled" | "expired"
       job_priority: "low" | "normal" | "high" | "urgent"
       job_status:
@@ -1011,7 +1011,7 @@ export const Constants = {
     Enums: {
       customer_type: ["residential", "commercial"],
       expense_category: ["materials", "other"],
-      expense_status: ["submitted", "approved", "rejected"],
+      expense_status: ["submitted", "approved", "rejected", "voided"],
       invitation_status: ["pending", "accepted", "cancelled", "expired"],
       job_priority: ["low", "normal", "high", "urgent"],
       job_status: [
