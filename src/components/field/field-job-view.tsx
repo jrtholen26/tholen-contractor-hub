@@ -1,10 +1,12 @@
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, CalendarClock, Loader2, Mail, MapPin, Navigation, Phone, User } from "lucide-react";
+import { ArrowLeft, CalendarClock, Loader2, Mail, MapPin, Navigation, Phone, Receipt, User } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { Notice } from "@/components/common/notice";
+import { ExpenseSheet } from "@/components/expenses/expense-sheet";
+import { MyExpenses } from "@/components/expenses/my-expenses";
 import { JobPriorityBadge, JobStatusBadge } from "@/components/common/status-badge";
 import {
   AlertDialog,
@@ -21,7 +23,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { fieldMoveLabel, mapsUrl, telHref } from "@/lib/data/field";
 import { addressLines, fieldStatusOptions, jobStatusLabels, noteSchema, type JobWriteResult } from "@/lib/data/jobs";
-import { businessKey, jobQuery, workspaceQuery } from "@/lib/data/queries";
+import { businessKey, jobQuery, myExpensesQuery, workspaceQuery } from "@/lib/data/queries";
 import { addJobNote, setJobStatus } from "@/lib/data/repository";
 import type { JobStatus } from "@/lib/data/types";
 import { cn } from "@/lib/utils";
@@ -60,6 +62,9 @@ export function FieldJobView({ businessId, jobId }: { businessId: string; jobId:
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<JobStatus | null>(null);
+  const { data: myExpenses } = useSuspenseQuery(myExpensesQuery(businessId));
+  const hasExpenses = myExpenses.expenses.some((expense) => expense.jobId === jobId);
+  const [addingExpense, setAddingExpense] = useState(false);
   const [note, setNote] = useState("");
   const [noteError, setNoteError] = useState<string | null>(null);
   // Apple phones open Apple Maps; known only in the browser, so decided after the first render.
@@ -177,6 +182,17 @@ export function FieldJobView({ businessId, jobId }: { businessId: string; jobId:
         )}
       </div>
 
+      {workspace.isDemo ? null : (
+        <Button
+          variant="outline"
+          className="mt-3 h-12 w-full border-border bg-secondary text-base text-foreground hover:bg-secondary/70"
+          onClick={() => setAddingExpense(true)}
+        >
+          <Receipt className="size-5" aria-hidden="true" />
+          Add expense
+        </Button>
+      )}
+
       <div className="mt-4 space-y-4">
         <Card title="Visit">
           <div className="divide-y divide-border">
@@ -269,6 +285,14 @@ export function FieldJobView({ businessId, jobId }: { businessId: string; jobId:
           </div>
         </Card>
 
+        {hasExpenses ? (
+          <Card title="My expenses on this job">
+            <div className="p-3">
+              <MyExpenses businessId={businessId} jobId={jobId} />
+            </div>
+          </Card>
+        ) : null}
+
         <Card title="Description">
           <p className="whitespace-pre-wrap break-words p-4 text-base text-card-foreground">
             {job.description || <span className="text-muted-foreground">No description.</span>}
@@ -354,6 +378,14 @@ export function FieldJobView({ businessId, jobId }: { businessId: string; jobId:
           )}
         </Card>
       </div>
+
+      {addingExpense ? (
+        <ExpenseSheet
+          businessId={businessId}
+          job={{ id: jobId, number: job.number, title: job.title }}
+          onClose={() => setAddingExpense(false)}
+        />
+      ) : null}
 
       <AlertDialog open={confirming !== null} onOpenChange={(open) => (open ? undefined : setConfirming(null))}>
         <AlertDialogContent>

@@ -5,6 +5,7 @@ import {
   ClipboardList,
   HardHat,
   LayoutDashboard,
+  Receipt,
   Settings,
   Users,
 } from "lucide-react";
@@ -25,6 +26,7 @@ export const navItems = [
 export const fieldNavItems = [
   { title: "My jobs", to: "/", icon: ClipboardList },
   { title: "Schedule", to: "/schedule", icon: CalendarDays },
+  { title: "Expenses", to: "/expenses", icon: Receipt },
 ] as const;
 
 export const navFor = (role: string) => (role === "field_employee" ? fieldNavItems : navItems);

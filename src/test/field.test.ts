@@ -88,8 +88,8 @@ describe("field employee job actions", () => {
 });
 
 describe("navigation by role", () => {
-  it("gives field employees only My jobs and Schedule; managers keep every section", () => {
-    expect(navFor("field_employee").map((item) => item.title)).toEqual(["My jobs", "Schedule"]);
+  it("gives field employees only My jobs, Schedule and Expenses; managers keep every section", () => {
+    expect(navFor("field_employee").map((item) => item.title)).toEqual(["My jobs", "Schedule", "Expenses"]);
     for (const role of ["owner", "office_manager"]) {
       expect(navFor(role).map((item) => item.title)).toEqual([
         "Dashboard", "Jobs", "Customers", "Team", "Schedule", "Reports", "Settings",

@@ -20,6 +20,7 @@ import { Route as AuthForgotPasswordRouteImport } from './routes/auth/forgot-pas
 import { Route as AuthRegisterRouteImport } from './routes/auth/register'
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
 import { Route as AuthenticatedBusinessIndexRouteImport } from './routes/_authenticated/_business/index'
+import { Route as AuthenticatedBusinessExpensesRouteImport } from './routes/_authenticated/_business/expenses'
 import { Route as AuthenticatedBusinessReportsRouteImport } from './routes/_authenticated/_business/reports'
 import { Route as AuthenticatedBusinessScheduleRouteImport } from './routes/_authenticated/_business/schedule'
 import { Route as AuthenticatedBusinessSettingsRouteImport } from './routes/_authenticated/_business/settings'
@@ -88,6 +89,12 @@ const AuthenticatedBusinessIndexRoute =
   AuthenticatedBusinessIndexRouteImport.update({
     id: '/',
     path: '/',
+    getParentRoute: () => AuthenticatedBusinessRouteRoute,
+  } as any)
+const AuthenticatedBusinessExpensesRoute =
+  AuthenticatedBusinessExpensesRouteImport.update({
+    id: '/expenses',
+    path: '/expenses',
     getParentRoute: () => AuthenticatedBusinessRouteRoute,
   } as any)
 const AuthenticatedBusinessReportsRoute =
@@ -179,6 +186,7 @@ export interface FileRoutesByFullPath {
   '/auth/register': typeof AuthRegisterRoute
   '/invite/$token': typeof InviteTokenRoute
   '/auth/': typeof AuthIndexRoute
+  '/expenses': typeof AuthenticatedBusinessExpensesRoute
   '/reports': typeof AuthenticatedBusinessReportsRoute
   '/schedule': typeof AuthenticatedBusinessScheduleRoute
   '/settings': typeof AuthenticatedBusinessSettingsRoute
@@ -202,6 +210,7 @@ export interface FileRoutesByTo {
   '/auth/register': typeof AuthRegisterRoute
   '/invite/$token': typeof InviteTokenRoute
   '/auth': typeof AuthIndexRoute
+  '/expenses': typeof AuthenticatedBusinessExpensesRoute
   '/reports': typeof AuthenticatedBusinessReportsRoute
   '/schedule': typeof AuthenticatedBusinessScheduleRoute
   '/settings': typeof AuthenticatedBusinessSettingsRoute
@@ -228,6 +237,7 @@ export interface FileRoutesById {
   '/auth/register': typeof AuthRegisterRoute
   '/invite/$token': typeof InviteTokenRoute
   '/auth/': typeof AuthIndexRoute
+  '/_authenticated/_business/expenses': typeof AuthenticatedBusinessExpensesRoute
   '/_authenticated/_business/reports': typeof AuthenticatedBusinessReportsRoute
   '/_authenticated/_business/schedule': typeof AuthenticatedBusinessScheduleRoute
   '/_authenticated/_business/settings': typeof AuthenticatedBusinessSettingsRoute
@@ -255,6 +265,7 @@ export interface FileRouteTypes {
     | '/auth/register'
     | '/invite/$token'
     | '/auth/'
+    | '/expenses'
     | '/reports'
     | '/schedule'
     | '/settings'
@@ -278,6 +289,7 @@ export interface FileRouteTypes {
     | '/auth/register'
     | '/invite/$token'
     | '/auth'
+    | '/expenses'
     | '/reports'
     | '/schedule'
     | '/settings'
@@ -303,6 +315,7 @@ export interface FileRouteTypes {
     | '/auth/register'
     | '/invite/$token'
     | '/auth/'
+    | '/_authenticated/_business/expenses'
     | '/_authenticated/_business/reports'
     | '/_authenticated/_business/schedule'
     | '/_authenticated/_business/settings'
@@ -405,6 +418,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedBusinessIndexRouteImport
       parentRoute: typeof AuthenticatedBusinessRouteRoute
     }
+    '/_authenticated/_business/expenses': {
+      id: '/_authenticated/_business/expenses'
+      path: '/expenses'
+      fullPath: '/expenses'
+      preLoaderRoute: typeof AuthenticatedBusinessExpensesRouteImport
+      parentRoute: typeof AuthenticatedBusinessRouteRoute
+    }
     '/_authenticated/_business/reports': {
       id: '/_authenticated/_business/reports'
       path: '/reports'
@@ -500,6 +520,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedBusinessRouteRouteChildren {
+  AuthenticatedBusinessExpensesRoute: typeof AuthenticatedBusinessExpensesRoute
   AuthenticatedBusinessReportsRoute: typeof AuthenticatedBusinessReportsRoute
   AuthenticatedBusinessScheduleRoute: typeof AuthenticatedBusinessScheduleRoute
   AuthenticatedBusinessSettingsRoute: typeof AuthenticatedBusinessSettingsRoute
@@ -518,6 +539,7 @@ interface AuthenticatedBusinessRouteRouteChildren {
 
 const AuthenticatedBusinessRouteRouteChildren: AuthenticatedBusinessRouteRouteChildren =
   {
+    AuthenticatedBusinessExpensesRoute: AuthenticatedBusinessExpensesRoute,
     AuthenticatedBusinessReportsRoute: AuthenticatedBusinessReportsRoute,
     AuthenticatedBusinessScheduleRoute: AuthenticatedBusinessScheduleRoute,
     AuthenticatedBusinessSettingsRoute: AuthenticatedBusinessSettingsRoute,

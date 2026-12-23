@@ -39,7 +39,7 @@ import {
   noteSchema,
   type JobWriteResult,
 } from "@/lib/data/jobs";
-import { businessKey, jobOptionsQuery, jobQuery, workspaceQuery } from "@/lib/data/queries";
+import { businessKey, jobOptionsQuery, jobQuery, myExpensesQuery, workspaceQuery } from "@/lib/data/queries";
 import { addJobNote, setJobAssignments, setJobStatus } from "@/lib/data/repository";
 import type { JobStatus } from "@/lib/data/types";
 
@@ -55,8 +55,14 @@ export const Route = createFileRoute("/_authenticated/_business/jobs/$jobId/")({
       { name: "robots", content: "noindex" },
     ],
   }),
-  loader: ({ context, params }) =>
-    context.queryClient.ensureQueryData(jobQuery(context.membership.businessId, params.jobId)),
+  loader: async ({ context, params }) => {
+    const { businessId, role } = context.membership;
+    // The phone job screen also lists the person's own expenses on this job.
+    await Promise.all([
+      context.queryClient.ensureQueryData(jobQuery(businessId, params.jobId)),
+      role === "field_employee" ? context.queryClient.ensureQueryData(myExpensesQuery(businessId)) : null,
+    ]);
+  },
   component: JobPage,
   errorComponent: RouteError,
   notFoundComponent: JobNotFound,

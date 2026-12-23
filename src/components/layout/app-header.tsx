@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import type { MembershipRole } from "@/lib/data/access";
 import type { CurrentUser } from "@/lib/data/types";
-import { isActiveFor, isActivePath, navFor, navItems } from "@/lib/navigation";
+import { fieldNavItems, isActiveFor, isActivePath, navFor, navItems } from "@/lib/navigation";
 
 import { UserMenu } from "./user-menu";
 
@@ -20,7 +20,8 @@ export function AppHeader({ user, isDemo, canSwitchBusiness, role }: AppHeaderPr
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const section =
     navFor(role).find((item) => isActiveFor(role, pathname, item.to)) ??
-    navItems.find((item) => isActivePath(pathname, item.to));
+    navItems.find((item) => isActivePath(pathname, item.to)) ??
+    fieldNavItems.find((item) => item.to !== "/" && isActivePath(pathname, item.to));
   // On a phone a field employee navigates with the bar at the bottom, so the menu button goes.
   const phoneBar = role === "field_employee";
 

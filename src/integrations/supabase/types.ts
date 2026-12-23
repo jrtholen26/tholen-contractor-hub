@@ -427,7 +427,7 @@ export type Database = {
           reviewed_at?: string | null
           reviewed_by?: string | null
           status?: Database["public"]["Enums"]["expense_status"]
-          submitted_by: string
+          submitted_by?: string
           updated_at?: string
           vendor: string
           void_reason?: string | null
@@ -521,7 +521,7 @@ export type Database = {
           change_reason?: string | null
           cost_cents: number
           created_at?: string
-          entered_by: string
+          entered_by?: string
           hourly_cost_cents: number
           hours: number
           id?: string
@@ -811,7 +811,7 @@ export type Database = {
           business_id: string
           correction_reason?: string | null
           created_at?: string
-          created_by: string
+          created_by?: string
           effective_from: string
           hourly_cost_cents: number
           id?: string
