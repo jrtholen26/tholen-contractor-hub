@@ -949,6 +949,10 @@ export type Database = {
     }
     Functions: {
       accept_invitation: { Args: { _token: string }; Returns: Json }
+      can_upload_receipt: {
+        Args: { _business_id: string; _expense_id: string; _job_id: string }
+        Returns: boolean
+      }
       cancel_invitation: {
         Args: { _invitation_id: string }
         Returns: undefined
