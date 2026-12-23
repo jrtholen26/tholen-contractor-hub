@@ -331,6 +331,230 @@ export type Database = {
           },
         ]
       }
+      job_expense_events: {
+        Row: {
+          actor_id: string
+          business_id: string
+          created_at: string
+          details: NonNullable<Json>
+          event_type: string
+          expense_id: string
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          business_id: string
+          created_at?: string
+          details?: NonNullable<Json>
+          event_type: string
+          expense_id: string
+          id?: string
+        }
+        Update: {
+          actor_id?: string
+          business_id?: string
+          created_at?: string
+          details?: NonNullable<Json>
+          event_type?: string
+          expense_id?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "job_expense_events_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "job_expense_events_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "job_expense_events_expense_same_business_fkey"
+            columns: ["business_id", "expense_id"]
+            isOneToOne: false
+            referencedRelation: "job_expenses"
+            referencedColumns: ["business_id", "id"]
+          },
+        ]
+      }
+      job_expenses: {
+        Row: {
+          amount_cents: number
+          business_id: string
+          category: Database["public"]["Enums"]["expense_category"]
+          created_at: string
+          description: string | null
+          id: string
+          job_id: string
+          manager_submitted: boolean
+          no_receipt_reason: string | null
+          original_approved: Json | null
+          purchase_date: string
+          receipt_path: string | null
+          rejection_reason: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: Database["public"]["Enums"]["expense_status"]
+          submitted_by: string
+          updated_at: string
+          vendor: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          business_id: string
+          category?: Database["public"]["Enums"]["expense_category"]
+          created_at?: string
+          description?: string | null
+          id?: string
+          job_id: string
+          manager_submitted?: boolean
+          no_receipt_reason?: string | null
+          original_approved?: Json | null
+          purchase_date: string
+          receipt_path?: string | null
+          rejection_reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: Database["public"]["Enums"]["expense_status"]
+          submitted_by: string
+          updated_at?: string
+          vendor: string
+        }
+        Update: {
+          amount_cents?: number
+          business_id?: string
+          category?: Database["public"]["Enums"]["expense_category"]
+          created_at?: string
+          description?: string | null
+          id?: string
+          job_id?: string
+          manager_submitted?: boolean
+          no_receipt_reason?: string | null
+          original_approved?: Json | null
+          purchase_date?: string
+          receipt_path?: string | null
+          rejection_reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: Database["public"]["Enums"]["expense_status"]
+          submitted_by?: string
+          updated_at?: string
+          vendor?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "job_expenses_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "job_expenses_job_same_business_fkey"
+            columns: ["business_id", "job_id"]
+            isOneToOne: false
+            referencedRelation: "jobs"
+            referencedColumns: ["business_id", "id"]
+          },
+          {
+            foreignKeyName: "job_expenses_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "job_expenses_submitter_same_business_fkey"
+            columns: ["business_id", "submitted_by"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["business_id", "user_id"]
+          },
+        ]
+      }
+      job_labor_entries: {
+        Row: {
+          business_id: string
+          cost_cents: number
+          created_at: string
+          entered_by: string
+          hourly_cost_cents: number
+          hours: number
+          id: string
+          job_id: string
+          notes: string | null
+          updated_at: string
+          user_id: string
+          work_date: string
+        }
+        ComputedFields: never
+        Insert: {
+          business_id: string
+          cost_cents: number
+          created_at?: string
+          entered_by: string
+          hourly_cost_cents: number
+          hours: number
+          id?: string
+          job_id: string
+          notes?: string | null
+          updated_at?: string
+          user_id: string
+          work_date: string
+        }
+        Update: {
+          business_id?: string
+          cost_cents?: number
+          created_at?: string
+          entered_by?: string
+          hourly_cost_cents?: number
+          hours?: number
+          id?: string
+          job_id?: string
+          notes?: string | null
+          updated_at?: string
+          user_id?: string
+          work_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "job_labor_entries_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "job_labor_entries_entered_by_fkey"
+            columns: ["entered_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "job_labor_entries_job_same_business_fkey"
+            columns: ["business_id", "job_id"]
+            isOneToOne: false
+            referencedRelation: "jobs"
+            referencedColumns: ["business_id", "id"]
+          },
+          {
+            foreignKeyName: "job_labor_entries_member_same_business_fkey"
+            columns: ["business_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["business_id", "user_id"]
+          },
+        ]
+      }
       job_notes: {
         Row: {
           author_id: string | null
@@ -473,6 +697,59 @@ export type Database = {
           },
         ]
       }
+      labor_rates: {
+        Row: {
+          business_id: string
+          created_at: string
+          created_by: string
+          effective_from: string
+          hourly_cost_cents: number
+          id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          business_id: string
+          created_at?: string
+          created_by: string
+          effective_from: string
+          hourly_cost_cents: number
+          id?: string
+          user_id: string
+        }
+        Update: {
+          business_id?: string
+          created_at?: string
+          created_by?: string
+          effective_from?: string
+          hourly_cost_cents?: number
+          id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "labor_rates_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "labor_rates_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "labor_rates_member_same_business_fkey"
+            columns: ["business_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["business_id", "user_id"]
+          },
+        ]
+      }
       memberships: {
         Row: {
           business_id: string
@@ -591,6 +868,8 @@ export type Database = {
     }
     Enums: {
       customer_type: "residential" | "commercial"
+      expense_category: "materials" | "other"
+      expense_status: "submitted" | "approved" | "rejected"
       invitation_status: "pending" | "accepted" | "cancelled" | "expired"
       job_priority: "low" | "normal" | "high" | "urgent"
       job_status:
@@ -731,6 +1010,8 @@ export const Constants = {
   public: {
     Enums: {
       customer_type: ["residential", "commercial"],
+      expense_category: ["materials", "other"],
+      expense_status: ["submitted", "approved", "rejected"],
       invitation_status: ["pending", "accepted", "cancelled", "expired"],
       job_priority: ["low", "normal", "high", "urgent"],
       job_status: [
