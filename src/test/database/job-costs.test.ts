@@ -20,7 +20,7 @@ const configured = Boolean(url && publishableKey && serviceKey);
 
 const options = { auth: { persistSession: false, autoRefreshToken: false } };
 const runId = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-const COST_TABLES = ["job_expenses", "job_expense_events", "labor_rates", "job_labor_entries"] as const;
+const COST_TABLES = ["job_expenses", "job_expense_events", "labor_rates", "job_labor_entries", "job_labor_entry_events"] as const;
 const WATCHED_TABLES = [
   "businesses", "memberships", "customers", "jobs", "job_assignments", "job_notes", "job_activity",
   "invitations", ...COST_TABLES,
@@ -258,21 +258,40 @@ describe.skipIf(!configured)("database: job costs (expenses, receipts, labor)", 
     expect(one(await field.from("job_expenses").insert(base).select())["status"]).toBe("submitted");
   });
 
-  it("owners and office managers: expenses are approved on saving, with or without a receipt", async () => {
+  it("owners and office managers: approved on saving; without a receipt only with a recorded explanation", async () => {
     for (const manager of [users.ownerA, users.managerA]) {
+      const fields = expenseFields(ids.jobA2, { category: "other", amount_cents: 12000 });
+      expectDenied(await manager.client.from("job_expenses").insert(fields).select(), "TC103");
+      expectDenied(await manager.client.from("job_expenses").insert({ ...fields, no_receipt_reason: "   " }).select(), "TC103");
       const row = one(
-        await manager.client.from("job_expenses").insert(expenseFields(ids.jobA2, { category: "other", amount_cents: 12000 })).select(),
+        await manager.client.from("job_expenses").insert({ ...fields, no_receipt_reason: "Paid cash at the counter, no receipt given" }).select(),
       );
       expect(row).toMatchObject({
         status: "approved", manager_submitted: true, submitted_by: manager.id, reviewed_by: manager.id,
-        receipt_path: null, no_receipt_reason: null, category: "other",
+        receipt_path: null, no_receipt_reason: "Paid cash at the counter, no receipt given", category: "other",
       });
       expect(row["reviewed_at"]).not.toBeNull();
-      expect(row["original_approved"]).toMatchObject({ amount_cents: 12000, vendor: "Harbor Supply", approved_by: manager.id });
-      expect((await events(row["id"])).map((event) => event["event_type"])).toEqual(["auto_approved"]);
+      expect(row["original_approved"]).toMatchObject({
+        amount_cents: 12000, vendor: "Harbor Supply", approved_by: manager.id,
+        no_receipt_reason: "Paid cash at the counter, no receipt given",
+      });
+      const history = await events(row["id"]);
+      expect(history.map((event) => event["event_type"])).toEqual(["auto_approved"]);
+      expect(history[0]).toMatchObject({
+        actor_id: manager.id,
+        details: { recorded_without_receipt: true, no_receipt_reason: "Paid cash at the counter, no receipt given" },
+      });
+      // The explanation cannot be rewritten afterwards.
+      one(await manager.client.from("job_expenses").update({ no_receipt_reason: "changed" }).eq("id", row["id"]).select());
+      expect((await expenseRow(row["id"]))["no_receipt_reason"]).toBe("Paid cash at the counter, no receipt given");
     }
-    const withReceipt = await submitWithReceipt(users.managerA, ids.jobA1);
-    expect(withReceipt.row).toMatchObject({ status: "approved", receipt_path: withReceipt.path });
+    const withReceipt = await submitWithReceipt(users.managerA, ids.jobA1, { no_receipt_reason: "not needed" });
+    expect(withReceipt.row).toMatchObject({ status: "approved", receipt_path: withReceipt.path, no_receipt_reason: null });
+    // A field employee can never use an explanation in place of a photo.
+    expectDenied(
+      await users.fieldA.client.from("job_expenses").insert(expenseFields(ids.jobA1, { no_receipt_reason: "Lost it" })).select(),
+      "TC101",
+    );
     // A manager cannot point an expense at a photo that does not exist.
     const id = randomUUID();
     expectDenied(
@@ -297,7 +316,7 @@ describe.skipIf(!configured)("database: job costs (expenses, receipts, labor)", 
       expect(rows(await manager.client.from("job_expense_events").select("id")).length).toBeGreaterThanOrEqual(all.length);
     }
     for (const user of [users.fieldA, users.fieldA2, users.ownerB, users.fieldB]) {
-      for (const table of ["job_expense_events", "labor_rates", "job_labor_entries"] as const) {
+      for (const table of ["job_expense_events", "labor_rates", "job_labor_entries", "job_labor_entry_events"] as const) {
         expect(rows(await user.client.from(table).select("id"))).toHaveLength(0);
       }
     }
@@ -362,18 +381,67 @@ describe.skipIf(!configured)("database: job costs (expenses, receipts, labor)", 
     expectDenied(await asManager.update({ status: "submitted" }).eq("id", id).select(), "TC106");
     expectDenied(await asManager.update({ reviewed_by: users.ownerA.id }).eq("id", id).select(), "42501");
 
-    // Reversing an approval needs a reason; approving again never replaces the first approved values.
-    expectDenied(await asManager.update({ status: "rejected" }).eq("id", id).select(), "TC104");
-    one(await asManager.update({ status: "rejected", rejection_reason: "Entered twice" }).eq("id", id).select());
-    const again = one(await asManager.update({ status: "approved" }).eq("id", id).select());
-    expect(again["original_approved"]).toEqual(original);
-
     const history = await events(id);
-    expect(history.map((event) => event["event_type"])).toEqual(["submitted", "approved", "corrected", "rejected", "approved"]);
+    expect(history.map((event) => event["event_type"])).toEqual(["submitted", "approved", "corrected"]);
     expect(history[2]).toMatchObject({
       actor_id: users.ownerA.id,
       details: { changes: { amount_cents: { from: 4599, to: 4000 }, vendor: { from: "Harbor Supply", to: "Mill Hardware" } } },
     });
+  });
+
+  it("voiding: an approved expense is voided with a reason by a manager, never rejected, and stays on record", async () => {
+    const { id } = await submitWithReceipt(users.fieldA, ids.jobA1, { amount_cents: 7000 });
+    const pending = await submitWithReceipt(users.fieldA, ids.jobA1);
+    const asManager = users.managerA.client.from("job_expenses");
+    one(await asManager.update({ status: "approved" }).eq("id", id).select());
+    one(await users.ownerA.client.from("job_expenses").update({ amount_cents: 6500 }).eq("id", id).select());
+    const before = await expenseRow(id);
+    const approvedTotal = async () =>
+      rows(await users.ownerA.client.from("job_expenses").select("amount_cents").eq("job_id", ids.jobA1).eq("status", "approved"))
+        .reduce((sum, row) => sum + (row["amount_cents"] as number), 0);
+    const totalBefore = await approvedTotal();
+
+    // An approved expense cannot be turned into Rejected, with or without a reason.
+    expectDenied(await asManager.update({ status: "rejected", rejection_reason: "Entered twice" }).eq("id", id).select(), "TC106");
+    // Only an approved expense can be voided, and only with a reason.
+    expectDenied(await asManager.update({ status: "voided", void_reason: "x" }).eq("id", pending.id).select(), "TC106");
+    expectDenied(await asManager.update({ status: "voided" }).eq("id", id).select(), "TC109");
+    expectDenied(await asManager.update({ status: "voided", void_reason: "   " }).eq("id", id).select(), "TC109");
+    expectDenied(await asManager.update({ status: "voided", void_reason: "x", amount_cents: 1 }).eq("id", id).select(), "TC108");
+    // Not the employee who submitted it, a colleague or another business.
+    expect(rows(await users.fieldA.client.from("job_expenses").update({ status: "voided", void_reason: "x" }).eq("id", id).select())).toHaveLength(0);
+    expect(rows(await users.fieldA2.client.from("job_expenses").update({ status: "voided", void_reason: "x" }).eq("id", id).select())).toHaveLength(0);
+    expect(rows(await users.ownerB.client.from("job_expenses").update({ status: "voided", void_reason: "x" }).eq("id", id).select())).toHaveLength(0);
+    expectDenied(await asManager.update({ voided_by: users.ownerA.id }).eq("id", id).select(), "42501");
+    expect(await expenseRow(id)).toEqual(before);
+
+    const voided = one(await asManager.update({ status: "voided", void_reason: "Entered twice" }).eq("id", id).select());
+    expect(voided).toMatchObject({
+      status: "voided", void_reason: "Entered twice", voided_by: users.managerA.id,
+      amount_cents: 6500, reviewed_by: before["reviewed_by"], reviewed_at: before["reviewed_at"],
+    });
+    expect(voided["voided_at"]).not.toBeNull();
+    expect(voided["original_approved"]).toEqual(before["original_approved"]);
+    expect(voided["original_approved"]).toMatchObject({ amount_cents: 7000 });
+
+    // It no longer counts toward approved totals, but it and its history are still there.
+    expect(await approvedTotal()).toBe(totalBefore - 6500);
+    expect(one(await users.fieldA.client.from("job_expenses").select("status").eq("id", id))).toEqual({ status: "voided" });
+    const history = await events(id);
+    expect(history.map((event) => event["event_type"])).toEqual(["submitted", "approved", "corrected", "voided"]);
+    expect(history[3]).toMatchObject({
+      actor_id: users.managerA.id,
+      details: { reason: "Entered twice", values: { amount_cents: 6500 }, original_approved: { amount_cents: 7000 } },
+    });
+
+    // Voided is final for everyone.
+    for (const change of [{ status: "approved" }, { status: "submitted" }, { amount_cents: 1 }, { void_reason: "other" }]) {
+      expectDenied(await users.ownerA.client.from("job_expenses").update(change).eq("id", id).select(), "TC106");
+    }
+    expect(rows(await users.fieldA.client.from("job_expenses").update({ amount_cents: 1 }).eq("id", id).select())).toHaveLength(0);
+    expectDenied(await users.ownerA.client.from("job_expenses").delete().eq("id", id).select(), "42501");
+    expectDenied(await admin.from("job_expenses").update({ status: "approved" }).eq("id", id).select(), "42501");
+    expect(await events(id)).toEqual(history);
   });
 
   it("an employee expense whose receipt is missing is approved only with an explanation, kept in the history", async () => {
@@ -504,9 +572,11 @@ describe.skipIf(!configured)("database: job costs (expenses, receipts, labor)", 
       expect((await upload(users.managerA, badPath)).error).not.toBeNull();
     }
     // An employee cannot add a file to a colleague's or a manager's expense.
-    const managers = one(await users.ownerA.client.from("job_expenses").insert(expenseFields(ids.jobA1)).select());
+    const managers = one(
+      await users.ownerA.client.from("job_expenses").insert(expenseFields(ids.jobA1, { no_receipt_reason: "Paid cash" })).select(),
+    );
     expect((await upload(users.fieldA, receiptPath(ids.businessA, ids.jobA1, managers["id"]))).error).not.toBeNull();
-  });
+  }, 60_000); // dozens of storage requests
 
   it("deactivated members lose expenses, uploads and their own receipts at once", async () => {
     const { id, path } = await submitWithReceipt(users.fieldA, ids.jobA1);
@@ -527,7 +597,7 @@ describe.skipIf(!configured)("database: job costs (expenses, receipts, labor)", 
     expect(rows(await users.fieldA.client.from("job_expenses").select("id").eq("id", id))).toHaveLength(1);
   });
 
-  it("labor: refused until a rate exists, the rate is copied in, and rate history is permanent", async () => {
+  it("labor: refused until a rate exists, the rate is copied in, and every change is on permanent record", async () => {
     const entry = (extra: Row = {}) => ({
       business_id: ids.businessA, job_id: ids.jobA1, user_id: users.fieldA.id, work_date: "2024-01-10", hours: 8, ...extra,
     });
@@ -579,13 +649,105 @@ describe.skipIf(!configured)("database: job costs (expenses, receipts, labor)", 
     const february = one(await users.ownerA.client.from("job_labor_entries").insert(entry({ work_date: "2024-02-05", hours: 2.5 })).select());
     expect(february).toMatchObject({ hourly_cost_cents: 3000, cost_cents: 7500 });
 
-    // Correcting the hours keeps the copied rate; the rate and cost columns cannot be written.
-    const fewer = one(await asManager.from("job_labor_entries").update({ hours: 4 }).eq("id", saved["id"]).select());
-    expect(fewer).toMatchObject({ hourly_cost_cents: 2500, cost_cents: 10000 });
+    // A correction needs a reason, keeps the copied rate, and cannot write the rate or cost.
+    expectDenied(await asManager.from("job_labor_entries").update({ hours: 4 }).eq("id", saved["id"]).select(), "TC110");
+    expectDenied(await asManager.from("job_labor_entries").update({ hours: 4, change_reason: "  " }).eq("id", saved["id"]).select(), "TC110");
+    const fewer = one(
+      await users.ownerA.client.from("job_labor_entries").update({ hours: 4, change_reason: "Left at noon" }).eq("id", saved["id"]).select(),
+    );
+    expect(fewer).toMatchObject({ hours: 4, hourly_cost_cents: 2500, cost_cents: 10000, change_reason: null, entered_by: users.managerA.id });
+    // The reason of an earlier correction is never reused for the next one.
+    expectDenied(await asManager.from("job_labor_entries").update({ hours: 5 }).eq("id", saved["id"]).select(), "TC110");
     expectDenied(await asManager.from("job_labor_entries").update({ cost_cents: 1 }).eq("id", saved["id"]).select(), "42501");
     expectDenied(await asManager.from("job_labor_entries").update({ user_id: users.fieldA2.id }).eq("id", saved["id"]).select(), "42501");
     expect(rows(await users.fieldA.client.from("job_labor_entries").update({ hours: 1 }).eq("id", saved["id"]).select())).toHaveLength(0);
-    expect(rows(await users.ownerB.client.from("job_labor_entries").delete().eq("id", saved["id"]).select())).toHaveLength(0);
+    expect(
+      rows(await users.ownerB.client.from("job_labor_entries").update({ removal_reason: "x" }).eq("id", saved["id"]).select()),
+    ).toHaveLength(0);
+
+    // Nobody deletes a labor entry: it is removed with a reason and stays as a record.
+    for (const user of [users.managerA, users.ownerA, users.fieldA, users.ownerB]) {
+      expectDenied(await user.client.from("job_labor_entries").delete().eq("id", saved["id"]).select(), "42501");
+    }
+    expectDenied(await admin.from("job_labor_entries").delete().eq("id", saved["id"]).select(), "42501");
+    expectDenied(await admin.from("job_labor_entries").update({ hours: 1, change_reason: "x" }).eq("id", saved["id"]).select(), "42501");
+    expectDenied(await asManager.from("job_labor_entries").update({ removal_reason: "  " }).eq("id", february["id"]).select(), "TC110");
+    expectDenied(
+      await asManager.from("job_labor_entries").update({ removal_reason: "Wrong job", hours: 1 }).eq("id", february["id"]).select(),
+      "TC108",
+    );
+    expectDenied(await asManager.from("job_labor_entries").update({ removed_by: users.ownerA.id }).eq("id", february["id"]).select(), "42501");
+    const removed = one(await asManager.from("job_labor_entries").update({ removal_reason: "Wrong job" }).eq("id", february["id"]).select());
+    expect(removed).toMatchObject({ removal_reason: "Wrong job", removed_by: users.managerA.id, hours: 2.5, cost_cents: 7500 });
+    expect(removed["removed_at"]).not.toBeNull();
+    // Removed is final, and the day can be entered again.
+    expectDenied(await asManager.from("job_labor_entries").update({ hours: 3, change_reason: "x" }).eq("id", february["id"]).select(), "TC106");
+    one(await asManager.from("job_labor_entries").insert(entry({ work_date: "2024-02-05", hours: 3 })).select());
+
+    // The permanent history: original entry, each correction with old and new values, and the removal.
+    const labor = async (id: string) =>
+      rows(await users.ownerA.client.from("job_labor_entry_events").select("*").eq("entry_id", id).order("created_at"));
+    const history = await labor(saved["id"]);
+    expect(history.map((event) => event["event_type"])).toEqual(["created", "corrected"]);
+    expect(history[0]).toMatchObject({
+      actor_id: users.managerA.id, job_id: ids.jobA1, user_id: users.fieldA.id, reason: null,
+      details: { values: { work_date: "2024-01-10", hours: 8, hourly_cost_cents: 2500, cost_cents: 20000 } },
+    });
+    expect(history[1]).toMatchObject({
+      actor_id: users.ownerA.id, reason: "Left at noon",
+      details: {
+        before: { hours: 8, cost_cents: 20000 }, after: { hours: 4, cost_cents: 10000 },
+        changes: { hours: { from: 8, to: 4 }, cost_cents: { from: 20000, to: 10000 } },
+      },
+    });
+    expect(history[1]!["created_at"]).not.toBeNull();
+    const removal = await labor(february["id"]);
+    expect(removal.map((event) => event["event_type"])).toEqual(["created", "removed"]);
+    expect(removal[1]).toMatchObject({
+      actor_id: users.managerA.id, reason: "Wrong job", details: { values: { hours: 2.5, hourly_cost_cents: 3000, cost_cents: 7500 } },
+    });
+    // The history itself cannot be written, changed or deleted, by anyone.
+    for (const user of [users.managerA, users.ownerA]) {
+      const table = user.client.from("job_labor_entry_events");
+      expectDenied(await table.update({ reason: "x" }).eq("entry_id", saved["id"]).select(), "42501");
+      expectDenied(await table.delete().eq("entry_id", saved["id"]).select(), "42501");
+      expectDenied(
+        await table.insert({ business_id: ids.businessA, entry_id: saved["id"], job_id: ids.jobA1, user_id: users.fieldA.id, actor_id: user.id, event_type: "created" }).select(),
+        "42501",
+      );
+    }
+    expectDenied(await admin.from("job_labor_entry_events").update({ reason: "x" }).eq("entry_id", saved["id"]).select(), "42501");
+    expectDenied(await admin.from("job_labor_entry_events").delete().eq("entry_id", saved["id"]).select(), "42501");
+    expect(await labor(saved["id"])).toEqual(history);
+
+    // Moving an entry to a date under another rate copies that rate, and says so in the history.
+    const moved = one(
+      await asManager.from("job_labor_entries").update({ work_date: "2024-02-06", change_reason: "Wrong day" }).eq("id", saved["id"]).select(),
+    );
+    expect(moved).toMatchObject({ hourly_cost_cents: 3000, cost_cents: 12000 });
+    expect((await labor(saved["id"])).at(-1)).toMatchObject({
+      details: { changes: { work_date: { from: "2024-01-10", to: "2024-02-06" }, hourly_cost_cents: { from: 2500, to: 3000 } } },
+    });
+
+    // Rate corrections: a second rate for the same start date needs a reason, is numbered, keeps
+    // the earlier row, applies to new entries only, and never rewrites entries already made.
+    expectDenied(
+      await asManager.from("labor_rates").insert(rate({ hourly_cost_cents: 3200, effective_from: "2024-02-01" })).select(), "TC111",
+    );
+    expectDenied(await asManager.from("labor_rates").insert(rate({ revision: 7 })).select(), "42501");
+    const correction = one(
+      await asManager.from("labor_rates")
+        .insert(rate({ hourly_cost_cents: 3200, effective_from: "2024-02-01", correction_reason: "Typed 30 instead of 32" })).select(),
+    );
+    expect(correction).toMatchObject({ revision: 2, correction_reason: "Typed 30 instead of 32", created_by: users.managerA.id });
+    expect(correction["created_at"]).not.toBeNull();
+    expect(first).toMatchObject({ revision: 1, correction_reason: null });
+    expect(one(await admin.from("job_labor_entries").select("*").eq("id", saved["id"]))).toMatchObject({ hourly_cost_cents: 3000, cost_cents: 12000 });
+    const afterCorrection = one(await asManager.from("job_labor_entries").insert(entry({ work_date: "2024-02-07", hours: 1 })).select());
+    expect(afterCorrection).toMatchObject({ hourly_cost_cents: 3200, cost_cents: 3200 });
+    // A back-dated rate leaves existing entries alone too.
+    one(await asManager.from("labor_rates").insert(rate({ hourly_cost_cents: 9900, effective_from: "2024-02-06" })).select());
+    expect(one(await admin.from("job_labor_entries").select("*").eq("id", saved["id"]))).toMatchObject({ hourly_cost_cents: 3000, cost_cents: 12000 });
 
     // Rate history cannot be changed or removed, by anyone.
     for (const user of [users.managerA, users.ownerA]) {
@@ -594,11 +756,12 @@ describe.skipIf(!configured)("database: job costs (expenses, receipts, labor)", 
     }
     expectDenied(await admin.from("labor_rates").update({ hourly_cost_cents: 1 }).eq("id", first["id"]).select(), "42501");
     expectDenied(await admin.from("labor_rates").delete().eq("id", first["id"]).select(), "42501");
-    expect(rows(await admin.from("labor_rates").select("id").eq("business_id", ids.businessA))).toHaveLength(2);
+    expect(rows(await admin.from("labor_rates").select("id").eq("business_id", ids.businessA))).toHaveLength(4);
 
     // Nothing of this is visible to the employee the rate belongs to.
     expect(rows(await users.fieldA.client.from("labor_rates").select("*"))).toHaveLength(0);
     expect(rows(await users.fieldA.client.from("job_labor_entries").select("*"))).toHaveLength(0);
+    expect(rows(await users.fieldA.client.from("job_labor_entry_events").select("*"))).toHaveLength(0);
   });
 
   it("every other business is exactly as it was", async () => {

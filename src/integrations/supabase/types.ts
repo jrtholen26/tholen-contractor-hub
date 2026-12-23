@@ -405,6 +405,9 @@ export type Database = {
           submitted_by: string
           updated_at: string
           vendor: string
+          void_reason: string | null
+          voided_at: string | null
+          voided_by: string | null
         }
         ComputedFields: never
         Insert: {
@@ -427,6 +430,9 @@ export type Database = {
           submitted_by: string
           updated_at?: string
           vendor: string
+          void_reason?: string | null
+          voided_at?: string | null
+          voided_by?: string | null
         }
         Update: {
           amount_cents?: number
@@ -448,6 +454,9 @@ export type Database = {
           submitted_by?: string
           updated_at?: string
           vendor?: string
+          void_reason?: string | null
+          voided_at?: string | null
+          voided_by?: string | null
         }
         Relationships: [
           {
@@ -478,11 +487,19 @@ export type Database = {
             referencedRelation: "memberships"
             referencedColumns: ["business_id", "user_id"]
           },
+          {
+            foreignKeyName: "job_expenses_voided_by_fkey"
+            columns: ["voided_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
         ]
       }
       job_labor_entries: {
         Row: {
           business_id: string
+          change_reason: string | null
           cost_cents: number
           created_at: string
           entered_by: string
@@ -491,6 +508,9 @@ export type Database = {
           id: string
           job_id: string
           notes: string | null
+          removal_reason: string | null
+          removed_at: string | null
+          removed_by: string | null
           updated_at: string
           user_id: string
           work_date: string
@@ -498,6 +518,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           business_id: string
+          change_reason?: string | null
           cost_cents: number
           created_at?: string
           entered_by: string
@@ -506,12 +527,16 @@ export type Database = {
           id?: string
           job_id: string
           notes?: string | null
+          removal_reason?: string | null
+          removed_at?: string | null
+          removed_by?: string | null
           updated_at?: string
           user_id: string
           work_date: string
         }
         Update: {
           business_id?: string
+          change_reason?: string | null
           cost_cents?: number
           created_at?: string
           entered_by?: string
@@ -520,6 +545,9 @@ export type Database = {
           id?: string
           job_id?: string
           notes?: string | null
+          removal_reason?: string | null
+          removed_at?: string | null
+          removed_by?: string | null
           updated_at?: string
           user_id?: string
           work_date?: string
@@ -552,6 +580,75 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "memberships"
             referencedColumns: ["business_id", "user_id"]
+          },
+          {
+            foreignKeyName: "job_labor_entries_removed_by_fkey"
+            columns: ["removed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      job_labor_entry_events: {
+        Row: {
+          actor_id: string
+          business_id: string
+          created_at: string
+          details: NonNullable<Json>
+          entry_id: string
+          event_type: string
+          id: string
+          job_id: string
+          reason: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          business_id: string
+          created_at?: string
+          details?: NonNullable<Json>
+          entry_id: string
+          event_type: string
+          id?: string
+          job_id: string
+          reason?: string | null
+          user_id: string
+        }
+        Update: {
+          actor_id?: string
+          business_id?: string
+          created_at?: string
+          details?: NonNullable<Json>
+          entry_id?: string
+          event_type?: string
+          id?: string
+          job_id?: string
+          reason?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "job_labor_entry_events_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "job_labor_entry_events_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "job_labor_entry_events_entry_same_business_fkey"
+            columns: ["business_id", "entry_id"]
+            isOneToOne: false
+            referencedRelation: "job_labor_entries"
+            referencedColumns: ["business_id", "id"]
           },
         ]
       }
@@ -700,30 +797,36 @@ export type Database = {
       labor_rates: {
         Row: {
           business_id: string
+          correction_reason: string | null
           created_at: string
           created_by: string
           effective_from: string
           hourly_cost_cents: number
           id: string
+          revision: number
           user_id: string
         }
         ComputedFields: never
         Insert: {
           business_id: string
+          correction_reason?: string | null
           created_at?: string
           created_by: string
           effective_from: string
           hourly_cost_cents: number
           id?: string
+          revision?: number
           user_id: string
         }
         Update: {
           business_id?: string
+          correction_reason?: string | null
           created_at?: string
           created_by?: string
           effective_from?: string
           hourly_cost_cents?: number
           id?: string
+          revision?: number
           user_id?: string
         }
         Relationships: [
