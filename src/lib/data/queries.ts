@@ -8,6 +8,7 @@ import {
   getJob,
   getJobOptions,
   getJobs,
+  getMyExpenses,
   getSchedule,
   getSettings,
   getTeam,
@@ -57,3 +58,6 @@ export const teamMemberQuery = (businessId: string, memberId: string) =>
   });
 export const settingsQuery = (businessId: string) =>
   queryOptions({ queryKey: ["business", businessId, "settings"], queryFn: () => getSettings(businessId) });
+/** The signed-in person's own expenses in this business. */
+export const myExpensesQuery = (businessId: string) =>
+  queryOptions({ queryKey: ["business", businessId, "my-expenses"], queryFn: () => getMyExpenses(businessId) });

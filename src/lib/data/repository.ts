@@ -37,7 +37,12 @@ import {
   submitAccount,
   submitBusinessProfile,
   submitOnboarding,
+  fetchMyExpenses,
+  fetchReceiptLink,
+  submitExpenseCorrection,
+  submitExpenseForm,
 } from "./business.functions";
+import type { ExpenseFormValues, ExpenseWriteResult, MyExpensesResult, ReceiptLinkResult } from "./expenses";
 import type { AccountInput, BusinessProfileInput, SettingsData, SettingsWriteResult } from "./settings";
 import type { CustomerInput, CustomerWriteResult } from "./customers";
 import type { JobInput, JobWriteResult } from "./jobs";
@@ -210,4 +215,55 @@ export function updateBusinessProfile(businessId: string, values: BusinessProfil
 
 export function updateAccount(values: AccountInput): Promise<SettingsWriteResult> {
   return submitAccount({ data: { values } });
+}
+
+// Expenses: the signed-in person's own, with dates turned into display text.
+export async function getMyExpenses(businessId: string): Promise<MyExpensesResult> {
+  const result = await fetchMyExpenses({ data: { businessId } });
+  return {
+    ...result,
+    expenses: result.expenses.map((expense) => ({
+      ...expense,
+      submittedAt: format(new Date(expense.submittedAt), "MMM d, yyyy"),
+    })),
+  };
+}
+
+function expenseForm(businessId: string, values: ExpenseFormValues, photo: Blob | null): FormData {
+  const form = new FormData();
+  form.set("businessId", businessId);
+  form.set("amount", values.amount);
+  form.set("vendor", values.vendor);
+  form.set("description", values.description);
+  form.set("purchaseDate", values.purchaseDate);
+  form.set("category", values.category);
+  if (photo) form.set("photo", photo, "receipt.jpg");
+  return form;
+}
+
+export function addExpense(
+  businessId: string,
+  jobId: string,
+  values: ExpenseFormValues,
+  photo: Blob | null,
+): Promise<ExpenseWriteResult> {
+  const form = expenseForm(businessId, values, photo);
+  form.set("jobId", jobId);
+  form.set("noReceiptReason", "");
+  return submitExpenseForm({ data: form });
+}
+
+export function fixExpense(
+  businessId: string,
+  expenseId: string,
+  values: ExpenseFormValues,
+  photo: Blob | null,
+): Promise<ExpenseWriteResult> {
+  const form = expenseForm(businessId, values, photo);
+  form.set("expenseId", expenseId);
+  return submitExpenseCorrection({ data: form });
+}
+
+export function getReceiptLink(businessId: string, expenseId: string): Promise<ReceiptLinkResult> {
+  return fetchReceiptLink({ data: { businessId, expenseId } });
 }

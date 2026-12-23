@@ -27,6 +27,8 @@ import {
   setJobStatus,
 } from "./business.server";
 import { customerSchema } from "./customers";
+import { EXPENSE_CATEGORIES } from "./expenses";
+import { loadMyExpenses, loadReceiptLink, resubmitExpense, submitExpense } from "./expenses.server";
 import { JOB_STATUSES, jobSchema, noteSchema } from "./jobs";
 import { requestBaseUrl } from "./invitation-email.server";
 import { accountSchema, businessProfileSchema } from "./settings";
@@ -257,3 +259,72 @@ export const submitAccount = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data) => z.object({ values: accountSchema }).parse(data))
   .handler(async ({ context, data }) => saveAccount(context.supabase, context.userId, data.values));
+
+// Expenses. The form arrives as form data because it carries the receipt photo; the fields are
+// only bounded here and are validated properly, with friendly messages, in expenses.server.ts.
+const expenseFields = z.object({
+  businessId: z.string().uuid().toLowerCase(),
+  amount: z.string().max(40),
+  vendor: z.string().max(400),
+  description: z.string().max(4000),
+  purchaseDate: z.string().max(20),
+  category: z.enum(EXPENSE_CATEGORIES),
+});
+
+function readExpenseForm<T extends z.ZodRawShape>(data: unknown, extra: T) {
+  if (!(data instanceof FormData)) throw new Error("Expected an expense form.");
+  const text = (key: string) => {
+    const value = data.get(key);
+    return typeof value === "string" ? value : "";
+  };
+  const keys = [...Object.keys(expenseFields.shape), ...Object.keys(extra)];
+  const fields = expenseFields.extend(extra).parse(Object.fromEntries(keys.map((key) => [key, text(key)])));
+  const photo = data.get("photo");
+  return { fields, photo: photo instanceof File && photo.size > 0 ? photo : null };
+}
+
+/** The photo's bytes, or "too large" without reading a file that is over the limit. */
+async function photoBytes(photo: File | null): Promise<Uint8Array | null | "too_large"> {
+  if (!photo) return null;
+  if (photo.size > 5 * 1024 * 1024) return "too_large";
+  return new Uint8Array(await photo.arrayBuffer());
+}
+const PHOTO_TOO_LARGE = {
+  ok: false as const,
+  message: "That photo is larger than 5 MB. Take the photo again or choose a smaller one.",
+  field: "photo" as const,
+};
+
+export const fetchMyExpenses = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => businessInput.parse(data))
+  .handler(async ({ context, data }) => loadMyExpenses(context.supabase, context.userId, data.businessId));
+
+export const submitExpenseForm = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) =>
+    readExpenseForm(data, { jobId: z.string().uuid().toLowerCase(), noReceiptReason: z.string().max(2000) }),
+  )
+  .handler(async ({ context, data }) => {
+    const photo = await photoBytes(data.photo);
+    if (photo === "too_large") return PHOTO_TOO_LARGE;
+    const { businessId, jobId, noReceiptReason, ...values } = data.fields;
+    return submitExpense(context.supabase, context.userId, businessId, jobId, values, photo, noReceiptReason);
+  });
+
+export const submitExpenseCorrection = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => readExpenseForm(data, { expenseId: z.string().uuid().toLowerCase() }))
+  .handler(async ({ context, data }) => {
+    const photo = await photoBytes(data.photo);
+    if (photo === "too_large") return PHOTO_TOO_LARGE;
+    const { businessId, expenseId, ...values } = data.fields;
+    return resubmitExpense(context.supabase, context.userId, businessId, expenseId, values, photo);
+  });
+
+export const fetchReceiptLink = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => businessInput.extend({ expenseId: z.string().uuid().toLowerCase() }).parse(data))
+  .handler(async ({ context, data }) =>
+    loadReceiptLink(context.supabase, context.userId, data.businessId, data.expenseId),
+  );

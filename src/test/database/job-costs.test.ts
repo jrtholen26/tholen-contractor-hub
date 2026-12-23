@@ -85,10 +85,25 @@ describe.skipIf(!configured)("database: job costs (expenses, receipts, labor)", 
 
   const receiptPath = (business: string, job: string, expense: string) =>
     `${business}/${job}/${expense}/${randomUUID()}.jpg`;
+  /** A direct upload by a signed-in person. No rule allows it any more: only the server stores receipts. */
   const upload = async (user: TestUser, path: string, contentType = "image/jpeg", body: Uint8Array = jpeg()) => {
     const result = await user.client.storage.from(BUCKET).upload(path, body, { contentType });
     if (!result.error) uploaded.push(path);
     return result;
+  };
+  /** What the app's server does after checking a photo: store it, marked with who it came from. */
+  const serverStore = async (user: TestUser | null, path: string) => {
+    const result = await admin.storage.from(BUCKET).upload(path, jpeg(), {
+      contentType: "image/jpeg",
+      ...(user ? { metadata: { uploaded_by: user.id } } : {}),
+    });
+    if (!result.error) uploaded.push(path);
+    return result;
+  };
+  const mayAttach = async (user: TestUser, business: string, job: string, expense: string = randomUUID()) => {
+    const result = await user.client.rpc("can_upload_receipt", { _business_id: business, _job_id: job, _expense_id: expense });
+    expect(result.error).toBeNull();
+    return result.data as boolean;
   };
   const expenseFields = (job: string, extra: Row = {}) => ({
     business_id: ids.businessA,
@@ -103,7 +118,7 @@ describe.skipIf(!configured)("database: job costs (expenses, receipts, labor)", 
   const submitWithReceipt = async (user: TestUser, job: string, extra: Row = {}) => {
     const id = randomUUID();
     const path = receiptPath(ids.businessA, job, id);
-    expect((await upload(user, path)).error).toBeNull();
+    expect((await serverStore(user, path)).error).toBeNull();
     const row = one(
       await user.client.from("job_expenses").insert(expenseFields(job, { id, receipt_path: path, ...extra })).select(),
     );
@@ -204,9 +219,19 @@ describe.skipIf(!configured)("database: job costs (expenses, receipts, labor)", 
     const missing = receiptPath(ids.businessA, ids.jobA1, id);
     expectDenied(await field.from("job_expenses").insert(expenseFields(ids.jobA1, { id, receipt_path: missing })).select(), "TC102");
 
-    // A file uploaded by a manager into that expense's folder does not count as the employee's receipt.
-    expect((await upload(users.managerA, missing)).error).toBeNull();
+    // A file stored for a manager in that expense's folder does not count as the employee's receipt.
+    expect((await serverStore(users.managerA, missing)).error).toBeNull();
     expectDenied(await field.from("job_expenses").insert(expenseFields(ids.jobA1, { id, receipt_path: missing })).select(), "TC102");
+    // A file that did not come through the server's check counts for nobody, managers included.
+    const unchecked = randomUUID();
+    const uncheckedPath = receiptPath(ids.businessA, ids.jobA1, unchecked);
+    expect((await serverStore(null, uncheckedPath)).error).toBeNull();
+    for (const user of [users.fieldA, users.managerA]) {
+      expectDenied(
+        await user.client.from("job_expenses").insert(expenseFields(ids.jobA1, { id: unchecked, receipt_path: uncheckedPath })).select(),
+        "TC102",
+      );
+    }
 
     // A receipt filed under another expense or job cannot be reused.
     const other = await submitWithReceipt(users.fieldA, ids.jobA1);
@@ -227,7 +252,9 @@ describe.skipIf(!configured)("database: job costs (expenses, receipts, labor)", 
     const field = users.fieldA.client;
     const id = randomUUID();
     const path = receiptPath(ids.businessA, ids.jobA1, id);
-    expect((await upload(users.fieldA, path)).error).toBeNull();
+    expect(await mayAttach(users.fieldA, ids.businessA, ids.jobA1, id)).toBe(true);
+    expect((await upload(users.fieldA, path)).error).not.toBeNull();
+    expect((await serverStore(users.fieldA, path)).error).toBeNull();
     const base = expenseFields(ids.jobA1, { id, receipt_path: path });
     for (const forged of [
       { status: "approved" },
@@ -242,6 +269,13 @@ describe.skipIf(!configured)("database: job costs (expenses, receipts, labor)", 
     // Job A2 is not assigned to this employee: neither the photo nor the expense is accepted.
     const unassigned = receiptPath(ids.businessA, ids.jobA2, randomUUID());
     expect((await upload(users.fieldA, unassigned)).error).not.toBeNull();
+    expect(await mayAttach(users.fieldA, ids.businessA, ids.jobA2)).toBe(false);
+    expect(await mayAttach(users.fieldA, ids.businessB, ids.jobB1)).toBe(false);
+    expect(await mayAttach(users.fieldA, ids.businessA, ids.jobB1)).toBe(false);
+    expect(await mayAttach(users.ownerB, ids.businessA, ids.jobA1)).toBe(false);
+    expect(await mayAttach(users.outsider, ids.businessA, ids.jobA1)).toBe(false);
+    expect(await mayAttach(users.managerA, ids.businessA, ids.jobA2)).toBe(true);
+    expect((await anon.rpc("can_upload_receipt", { _business_id: ids.businessA, _job_id: ids.jobA1, _expense_id: randomUUID() })).error).not.toBeNull();
     expectDenied(await field.from("job_expenses").insert(expenseFields(ids.jobA2)).select(), "42501");
 
     // Another business, and a job filed under the wrong business.
@@ -376,6 +410,8 @@ describe.skipIf(!configured)("database: job costs (expenses, receipts, labor)", 
     expectDenied(await asManager.update({ original_approved: { amount_cents: 1 } }).eq("id", id).select(), "42501");
     const replacement = receiptPath(ids.businessA, ids.jobA1, id);
     expect((await upload(users.managerA, replacement)).error).not.toBeNull();
+    expect(await mayAttach(users.managerA, ids.businessA, ids.jobA1, id)).toBe(false);
+    expect(await mayAttach(users.fieldA, ids.businessA, ids.jobA1, id)).toBe(false);
     expectDenied(await asManager.update({ receipt_path: replacement }).eq("id", id).select(), "TC108");
     expectDenied(await asManager.update({ receipt_path: null }).eq("id", id).select(), "TC108");
     expectDenied(await asManager.update({ status: "submitted" }).eq("id", id).select(), "TC106");
@@ -557,25 +593,16 @@ describe.skipIf(!configured)("database: job costs (expenses, receipts, labor)", 
     }
     expect((await admin.storage.from(BUCKET).download(path)).error).toBeNull();
 
-    // Only image files up to 5 MB, and only under business/job/expense/file.
-    const next = () => receiptPath(ids.businessA, ids.jobA1, randomUUID());
-    expect((await upload(users.fieldA, next().replace(".jpg", ".pdf"), "application/pdf")).error).not.toBeNull();
-    expect((await upload(users.fieldA, next(), "application/pdf")).error).not.toBeNull();
-    expect((await upload(users.fieldA, next(), "image/jpeg", new Uint8Array(5 * 1024 * 1024 + 1024))).error).not.toBeNull();
-    for (const badPath of [
-      `${ids.businessA}/${randomUUID()}.jpg`,
-      `${ids.businessA}/${ids.jobA1}/${randomUUID()}.jpg`,
-      `${ids.businessA}/${ids.jobA1}/${randomUUID()}/receipt.jpg`,
-      `${ids.businessA}/${ids.jobA1}/${randomUUID()}/extra/${randomUUID()}.jpg`,
-      `${ids.businessA.toUpperCase()}/${ids.jobA1}/${randomUUID()}/${randomUUID()}.jpg`,
-    ]) {
-      expect((await upload(users.managerA, badPath)).error).not.toBeNull();
+    // Nobody uploads to the receipts storage directly any more, whatever their role.
+    for (const member of [users.fieldA, users.managerA, users.ownerA]) {
+      expect((await upload(member, receiptPath(ids.businessA, ids.jobA1, randomUUID()))).error).not.toBeNull();
     }
-    // An employee cannot add a file to a colleague's or a manager's expense.
+    // An employee cannot attach a photo to a colleague's or a manager's expense.
     const managers = one(
       await users.ownerA.client.from("job_expenses").insert(expenseFields(ids.jobA1, { no_receipt_reason: "Paid cash" })).select(),
     );
-    expect((await upload(users.fieldA, receiptPath(ids.businessA, ids.jobA1, managers["id"]))).error).not.toBeNull();
+    expect(await mayAttach(users.fieldA, ids.businessA, ids.jobA1, managers["id"])).toBe(false);
+    expect(await mayAttach(users.ownerA, ids.businessA, ids.jobA1, managers["id"])).toBe(true);
   }, 60_000); // dozens of storage requests
 
   it("deactivated members lose expenses, uploads and their own receipts at once", async () => {
@@ -590,6 +617,7 @@ describe.skipIf(!configured)("database: job costs (expenses, receipts, labor)", 
       expect(rows(await users.fieldA.client.from("job_expenses").update({ amount_cents: 2 }).eq("id", id).select())).toHaveLength(0);
       expect((await users.fieldA.client.storage.from(BUCKET).download(path)).error).not.toBeNull();
       expect((await upload(users.fieldA, receiptPath(ids.businessA, ids.jobA1, randomUUID()))).error).not.toBeNull();
+      expect(await mayAttach(users.fieldA, ids.businessA, ids.jobA1)).toBe(false);
       expectDenied(await users.fieldA.client.from("job_expenses").insert(expenseFields(ids.jobA1)).select(), "42501");
     } finally {
       await setStatus("active");
