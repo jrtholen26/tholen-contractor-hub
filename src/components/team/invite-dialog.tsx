@@ -21,10 +21,9 @@ import { fieldErrors } from "@/lib/auth/schemas";
 import { roleLabels, type MembershipRole } from "@/lib/data/access";
 import { teamQuery } from "@/lib/data/queries";
 import { invitePerson } from "@/lib/data/repository";
-import { grantableRoles, INVITATION_DAYS, inviteSchema } from "@/lib/data/team";
+import { emailFailureMessages, grantableRoles, INVITATION_DAYS, inviteSchema } from "@/lib/data/team";
 
-export const NOT_EMAILED =
-  "Email delivery isn't set up yet, so no email was sent. The invitation is saved and can be sent once email is set up.";
+import { recordDelivery } from "./undelivered";
 
 export function InviteDialog({ businessId, viewerRole }: { businessId: string; viewerRole: MembershipRole }) {
   const queryClient = useQueryClient();
@@ -63,8 +62,9 @@ export function InviteDialog({ businessId, viewerRole }: { businessId: string; v
         return;
       }
       await queryClient.invalidateQueries({ queryKey: teamQuery(businessId).queryKey });
-      if (result.emailed) toast.success(`Invitation sent to ${parsed.data.email}`);
-      else toast.info("Invitation saved", { description: NOT_EMAILED });
+      recordDelivery(queryClient, businessId, result.invitationId, result.emailed ? null : result.reason);
+      if (result.emailed) toast.success(`Invitation emailed to ${parsed.data.email}`);
+      else toast.warning("Invitation saved, but not emailed", { description: emailFailureMessages[result.reason], duration: 12_000 });
       change(false);
     } catch (problem) {
       console.error(problem);
@@ -125,7 +125,7 @@ export function InviteDialog({ businessId, viewerRole }: { businessId: string; v
             </Button>
             <Button type="submit" disabled={pending}>
               {pending ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
-              {pending ? "Saving…" : "Invite"}
+              {pending ? "Sending…" : "Invite"}
             </Button>
           </DialogFooter>
         </form>

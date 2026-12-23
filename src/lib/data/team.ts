@@ -50,7 +50,22 @@ export interface TeamMemberDetail extends TeamMember {
 }
 
 export type TeamWriteResult = { ok: true } | { ok: false; message: string };
-export type InviteResult = { ok: true; emailed: boolean } | { ok: false; message: string };
+/** Why an invitation email was not sent. */
+export type EmailFailure = "not_configured" | "no_link" | "invalid_recipient" | "rejected" | "unavailable";
+/** The invitation is saved either way; emailed is true only when the email service accepted it. */
+export type InviteResult =
+  | { ok: true; emailed: true; invitationId: string }
+  | { ok: true; emailed: false; invitationId: string; reason: EmailFailure }
+  | { ok: false; message: string };
+
+export const emailFailureMessages: Record<EmailFailure, string> = {
+  not_configured: "Email delivery isn't set up, so no email was sent.",
+  no_link: "The app's web address couldn't be confirmed, so no email was sent.",
+  invalid_recipient:
+    "The email service wouldn't accept this address, so no email was sent. If the address is wrong, cancel this invitation and invite the right one.",
+  rejected: "The email service refused to send this invitation, so no email was sent. Use Resend to try again.",
+  unavailable: "The email service didn't respond, so no email was sent. Use Resend to try again.",
+};
 
 /** What an invitation link means for the signed-in person opening it. */
 export type InvitationLinkState =

@@ -9,12 +9,13 @@ import type { Database } from "@/integrations/supabase/types";
 
 import { roleLabels, type MembershipRole } from "./access";
 import { isDemoBusiness, loadEmployees, requireActiveMembership } from "./business.server";
-import { deliverInvitationEmail, invitationEmailReady } from "./invitation-email.server";
+import { deliverInvitationEmail, invitationEmailReady, invitationLink } from "./invitation-email.server";
 import {
   canManageMember,
   grantableRoles,
   invitationStatus,
   type AcceptResult,
+  type EmailFailure,
   type InvitationLinkState,
   type InvitationPreview,
   type InviteInput,
@@ -247,10 +248,13 @@ async function emailInvitation(
   db: Db,
   userId: string,
   businessId: string,
-  invitation: { email: string; role: MembershipRole; expiresAt: string },
+  invitation: { id: string; email: string; role: MembershipRole; expiresAt: string },
   token: string,
-): Promise<boolean> {
-  if (!invitationEmailReady()) return false;
+  baseUrl: string | null,
+): Promise<InviteResult> {
+  const notSent = (reason: EmailFailure): InviteResult => ({ ok: true, emailed: false, invitationId: invitation.id, reason });
+  if (!invitationEmailReady()) return notSent("not_configured");
+  if (!baseUrl) return notSent("no_link");
   try {
     const [business, inviter] = await Promise.all([
       db.from("businesses").select("name").eq("id", businessId).maybeSingle(),
@@ -261,13 +265,13 @@ async function emailInvitation(
       businessName: business.data?.name ?? "a business",
       roleLabel: roleLabels[invitation.role],
       inviterName: inviter.data?.full_name ?? "A team member",
-      path: `/invite/${token}`,
+      link: invitationLink(baseUrl, token),
       expiresAt: invitation.expiresAt,
     });
-    return result.sent;
+    return result.sent ? { ok: true, emailed: true, invitationId: invitation.id } : notSent(result.reason);
   } catch (error) {
-    console.error("[team] invitation email failed", error instanceof Error ? error.message : error);
-    return false;
+    console.error(`[team] invitation email failed: ${error instanceof Error ? error.name : "unknown error"}`);
+    return notSent("unavailable");
   }
 }
 
@@ -283,6 +287,7 @@ export async function createInvitation(
   userId: string,
   businessId: string,
   input: InviteInput,
+  baseUrl: string | null = null,
 ): Promise<InviteResult> {
   const { viewerRole, refusal } = await invitationGate(db, userId, businessId);
   if (refusal) return { ok: false, message: refusal };
@@ -299,11 +304,17 @@ export async function createInvitation(
     if (message) return { ok: false, message };
     fail("this invitation", created.error);
   }
-  const row = await db.from("invitations").select("email, role, expires_at").eq("id", created.data).maybeSingle();
-  const emailed = row.data
-    ? await emailInvitation(db, userId, businessId, { email: row.data.email, role: row.data.role, expiresAt: row.data.expires_at }, token)
-    : false;
-  return { ok: true, emailed };
+  const invitationId = created.data;
+  const row = await db.from("invitations").select("email, role, expires_at").eq("id", invitationId).maybeSingle();
+  if (!row.data) return { ok: true, emailed: false, invitationId, reason: "unavailable" };
+  return emailInvitation(
+    db,
+    userId,
+    businessId,
+    { id: invitationId, email: row.data.email, role: row.data.role, expiresAt: row.data.expires_at },
+    token,
+    baseUrl,
+  );
 }
 
 /** Gives a pending or expired invitation a new link and a new expiry; the old link stops working. */
@@ -312,6 +323,7 @@ export async function renewInvitation(
   userId: string,
   businessId: string,
   invitationId: string,
+  baseUrl: string | null = null,
 ): Promise<InviteResult> {
   const { refusal } = await invitationGate(db, userId, businessId);
   if (refusal) return { ok: false, message: refusal };
@@ -331,8 +343,7 @@ export async function renewInvitation(
     if (message) return { ok: false, message: renewed.error.code === "42501" ? OWNER_ONLY : message };
     fail("this invitation", renewed.error);
   }
-  const emailed = await emailInvitation(db, userId, businessId, { ...row.data, expiresAt: renewed.data }, token);
-  return { ok: true, emailed };
+  return emailInvitation(db, userId, businessId, { id: invitationId, ...row.data, expiresAt: renewed.data }, token, baseUrl);
 }
 
 export async function cancelInvitation(

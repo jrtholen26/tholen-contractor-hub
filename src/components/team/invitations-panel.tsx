@@ -11,10 +11,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { roleLabels, type MembershipRole } from "@/lib/data/access";
 import { teamQuery } from "@/lib/data/queries";
 import { cancelInvitation, renewInvitation } from "@/lib/data/repository";
-import type { TeamInvitation } from "@/lib/data/team";
+import { emailFailureMessages, type InviteResult, type TeamInvitation, type TeamWriteResult } from "@/lib/data/team";
 
 import { InvitationStatusBadge } from "./badges";
-import { NOT_EMAILED } from "./invite-dialog";
+import { recordDelivery, useUndelivered } from "./undelivered";
 
 const day = (iso: string) => format(new Date(iso), "MMM d, yyyy");
 
@@ -38,17 +38,19 @@ export function InvitationsPanel({ businessId, viewerRole, emailReady, invitatio
   // Without email delivery nothing is re-sent: the invitation just gets a new expiry.
   const renewLabel = emailReady ? "Resend" : "Renew";
 
-  const run = async (
+  const undelivered = useUndelivered(businessId);
+
+  const run = async <Result extends InviteResult | TeamWriteResult>(
     invitation: TeamInvitation,
-    action: () => Promise<{ ok: true; emailed?: boolean } | { ok: false; message: string }>,
-    done: (emailed: boolean) => void,
+    action: () => Promise<Result>,
+    done: (result: Extract<Result, { ok: true }>) => void,
   ) => {
     if (busy) return;
     setBusy(invitation.id);
     setError(null);
     try {
       const result = await action();
-      if (result.ok) done(result.emailed ?? false);
+      if (result.ok) done(result as Extract<Result, { ok: true }>);
       else setError(result.message);
       await queryClient.invalidateQueries({ queryKey: teamQuery(businessId).queryKey });
     } catch (problem) {
@@ -96,6 +98,9 @@ export function InvitationsPanel({ businessId, viewerRole, emailReady, invitatio
                     <p className="truncate font-medium text-card-foreground">{invitation.email}</p>
                     <p className="truncate text-xs text-muted-foreground sm:hidden">{roleLabels[invitation.role]}</p>
                     <p className="truncate text-xs text-muted-foreground md:hidden">{timing(invitation)}</p>
+                    {open && undelivered[invitation.id] ? (
+                      <p className="text-xs text-warning">Email not sent — use {renewLabel} to try again.</p>
+                    ) : null}
                   </TableCell>
                   <TableCell className="hidden whitespace-nowrap text-muted-foreground sm:table-cell">
                     {roleLabels[invitation.role]}
@@ -118,10 +123,15 @@ export function InvitationsPanel({ businessId, viewerRole, emailReady, invitatio
                             void run(
                               invitation,
                               () => renewInvitation(businessId, invitation.id),
-                              (emailed) =>
-                                emailed
-                                  ? toast.success(`Invitation sent again to ${invitation.email}`)
-                                  : toast.info("Invitation renewed", { description: NOT_EMAILED }),
+                              (result) => {
+                                recordDelivery(queryClient, businessId, invitation.id, result.emailed ? null : result.reason);
+                                if (result.emailed) toast.success(`Invitation emailed again to ${invitation.email}`);
+                                else
+                                  toast.warning("Invitation renewed, but not emailed", {
+                                    description: emailFailureMessages[result.reason],
+                                    duration: 12_000,
+                                  });
+                              },
                             )
                           }
                         >
@@ -137,7 +147,10 @@ export function InvitationsPanel({ businessId, viewerRole, emailReady, invitatio
                               void run(
                                 invitation,
                                 () => cancelInvitation(businessId, invitation.id),
-                                () => toast.success("Invitation cancelled"),
+                                () => {
+                                  recordDelivery(queryClient, businessId, invitation.id, null);
+                                  toast.success("Invitation cancelled");
+                                },
                               )
                             }
                           >

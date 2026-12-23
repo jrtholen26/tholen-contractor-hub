@@ -28,6 +28,7 @@ import {
 } from "./business.server";
 import { customerSchema } from "./customers";
 import { JOB_STATUSES, jobSchema, noteSchema } from "./jobs";
+import { requestBaseUrl } from "./invitation-email.server";
 import { inviteSchema, invitationTokenSchema, ROLES } from "./team";
 import {
   acceptInvitation,
@@ -102,14 +103,14 @@ export const submitInvitation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data) => businessInput.extend({ invitation: inviteSchema }).parse(data))
   .handler(async ({ context, data }) =>
-    createInvitation(context.supabase, context.userId, data.businessId, data.invitation),
+    createInvitation(context.supabase, context.userId, data.businessId, data.invitation, await requestBaseUrl()),
   );
 
 export const submitInvitationRenewal = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data) => invitationInput.parse(data))
   .handler(async ({ context, data }) =>
-    renewInvitation(context.supabase, context.userId, data.businessId, data.invitationId),
+    renewInvitation(context.supabase, context.userId, data.businessId, data.invitationId, await requestBaseUrl()),
   );
 
 export const submitInvitationCancellation = createServerFn({ method: "POST" })

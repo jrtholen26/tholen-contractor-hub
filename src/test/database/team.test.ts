@@ -3,12 +3,12 @@
 // Live tests for team management and invitations. They call the same server-side helpers the
 // app's server functions call, with database clients built as the server builds them
 // (publishable key plus the signed-in person's token), so row level security and the
-// invitation functions apply. Two businesses and seven accounts are created, then removed.
+// invitation functions apply. Two businesses and eight accounts are created, then removed.
 //
 // Needs SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and SUPABASE_SERVICE_ROLE_KEY in the
 // environment; without them the whole suite is skipped.
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { Database } from "@/integrations/supabase/types";
 import type { MembershipRole } from "@/lib/data/access";
@@ -33,7 +33,7 @@ const serviceKey = process.env["SUPABASE_SERVICE_ROLE_KEY"];
 const configured = Boolean(url && publishableKey && serviceKey);
 
 type Db = SupabaseClient<Database>;
-const NAMES = ["ownerA", "managerA", "fieldA", "invitee", "stranger", "late", "ownerB"] as const;
+const NAMES = ["ownerA", "managerA", "fieldA", "invitee", "stranger", "late", "mailed", "ownerB"] as const;
 type UserName = (typeof NAMES)[number];
 interface TestUser { id: string; db: Db; email: string }
 
@@ -224,9 +224,10 @@ describe.skipIf(!configured)("team management and invitations", () => {
   it("inviting: authority, duplicates and existing members are checked; the token is never readable", async () => {
     const { ownerA, managerA, fieldA, ownerB, invitee } = users;
     const email = invitee.email;
-    expect(await createInvitation(ownerA.db, ownerA.id, businessA, { email: email.toUpperCase(), role: "field_employee" })).toEqual({
+    expect(await createInvitation(ownerA.db, ownerA.id, businessA, { email: email.toUpperCase(), role: "field_employee" })).toMatchObject({
       ok: true,
-      emailed: false, // email delivery is not configured, and the result says so
+      emailed: false, // tests run without the email key, and the result says so
+      reason: "not_configured",
     });
     const stored = await admin.from("invitations").select("*").eq("business_id", businessA).eq("email", email).single();
     expect(stored.data).toMatchObject({ status: "pending", role: "field_employee", invited_by: ownerA.id });
@@ -315,7 +316,7 @@ describe.skipIf(!configured)("team management and invitations", () => {
     expect((await team(ownerA)).invitations.find((item) => item.id === first.id)?.status).toBe("expired");
 
     // Renewing gives a new link and expiry; the old link stops working.
-    expect(await renewInvitation(managerA.db, managerA.id, businessA, first.id!)).toEqual({ ok: true, emailed: false });
+    expect(await renewInvitation(managerA.db, managerA.id, businessA, first.id!)).toMatchObject({ ok: true, emailed: false });
     expect(await previewInvitation(stranger.db, first.token)).toMatchObject({ state: "invalid" });
     expect((await team(ownerA)).invitations.find((item) => item.id === first.id)?.status).toBe("pending");
 
@@ -334,6 +335,74 @@ describe.skipIf(!configured)("team management and invitations", () => {
     expect((await ownerA.db.rpc("cancel_invitation", { _invitation_id: second.id! })).error).toBeNull();
     expect(await acceptInvitation(stranger.db, second.token)).toEqual({ state: "cancelled" });
     expect(await membershipsOf(stranger.id)).toEqual([]);
+  });
+
+  it("invitation email: a failed delivery keeps the invitation and says so; a resend carries a working link", async () => {
+    const { ownerA, fieldA, mailed } = users;
+    const base = "https://hub.example.com";
+    // Stand-in for the email service; every other request goes to the database as usual.
+    const outbox: { to: string[]; text: string; html: string }[] = [];
+    let answer = () => new Response(JSON.stringify({ message: "down" }), { status: 500 });
+    const passThrough = globalThis.fetch;
+    vi.stubGlobal("fetch", (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+      if (input !== "https://api.resend.com/emails") return passThrough(input, init);
+      outbox.push(JSON.parse(String(init?.body)));
+      return Promise.resolve(answer());
+    });
+    vi.stubEnv("RESEND_API_KEY", "test-key-not-real");
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect((await team(ownerA)).emailReady).toBe(true);
+      // Someone without the authority to invite sends nothing.
+      expect(await createInvitation(fieldA.db, fieldA.id, businessA, { email: mailed.email, role: "field_employee" }, base)).toMatchObject({ ok: false });
+      expect(outbox).toHaveLength(0);
+
+      const failed = await createInvitation(ownerA.db, ownerA.id, businessA, { email: mailed.email, role: "field_employee" }, base);
+      expect(failed).toMatchObject({ ok: true, emailed: false, reason: "unavailable" });
+      if (!failed.ok) throw new Error("unreachable");
+      expect(outbox).toHaveLength(1);
+      const saved = await admin.from("invitations").select("status, token_hash").eq("id", failed.invitationId).single();
+      expect(saved.data?.status).toBe("pending");
+      expect((await team(ownerA)).invitations.find((item) => item.id === failed.invitationId)?.status).toBe("pending");
+
+      // Without a confirmed web address for the app no email leaves at all.
+      expect(await renewInvitation(ownerA.db, ownerA.id, businessA, failed.invitationId, null)).toMatchObject({ ok: true, emailed: false, reason: "no_link" });
+      expect(outbox).toHaveLength(1);
+
+      // The retry: the email service accepts, and the link in the email is the one that works.
+      answer = () => new Response(JSON.stringify({ id: "msg_1" }), { status: 200 });
+      expect(await renewInvitation(ownerA.db, ownerA.id, businessA, failed.invitationId, base)).toEqual({
+        ok: true,
+        emailed: true,
+        invitationId: failed.invitationId,
+      });
+      expect(outbox).toHaveLength(2);
+      const message = outbox[1]!;
+      expect(message.to).toEqual([mailed.email]);
+      const token = /https:\/\/hub\.example\.com\/invite\/([A-Za-z0-9_-]+)/.exec(message.text)?.[1] ?? "";
+      expect(token).not.toBe("");
+      expect(message.html).toContain(`${base}/invite/${token}`);
+      expect(message.text).toContain(`Team A ${runId}`);
+      expect(message.text).toContain("Field employee");
+      expect(message.text).toContain("expires in 7 days");
+
+      // Only the hash is stored, it matches the emailed token, and it appears nowhere in the email.
+      const stored = await admin.from("invitations").select("token_hash").eq("id", failed.invitationId).single();
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+      const hash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+      expect(stored.data?.token_hash).toBe(hash);
+      expect(stored.data?.token_hash).not.toBe(saved.data?.token_hash);
+      expect(message.text + message.html).not.toContain(hash);
+
+      expect(await previewInvitation(mailed.db, token)).toMatchObject({ state: "valid", email: mailed.email });
+      expect(await previewInvitation(users.stranger.db, token)).toMatchObject({ state: "wrong_account" });
+      expect(await acceptInvitation(mailed.db, token)).toEqual({ state: "accepted", businessId: businessA });
+      expect(await membershipsOf(mailed.id)).toEqual([{ business_id: businessA, role: "field_employee", status: "active" }]);
+    } finally {
+      quiet.mockRestore();
+      vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
+    }
   });
 
   it("owner invitations and lost authority: office managers cannot manage them, and a deactivated inviter's invitation dies", async () => {
