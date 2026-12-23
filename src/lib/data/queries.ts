@@ -9,6 +9,7 @@ import {
   getJobOptions,
   getJobs,
   getSchedule,
+  getSettings,
   getTeam,
   getTeamMember,
   getWorkspace,
@@ -54,3 +55,5 @@ export const teamMemberQuery = (businessId: string, memberId: string) =>
     queryKey: ["business", businessId, "team", memberId],
     queryFn: () => getTeamMember(businessId, memberId),
   });
+export const settingsQuery = (businessId: string) =>
+  queryOptions({ queryKey: ["business", businessId, "settings"], queryFn: () => getSettings(businessId) });

@@ -25,6 +25,9 @@ export function authErrorMessage(error: AuthErrorLike): string {
     case "email_address_not_authorized":
     case "email_address_invalid":
       return "We can't send email to that address. Check it and try again.";
+    case "reauthentication_needed":
+    case "reauthentication_not_valid":
+      return "For your security, sign out, sign in again and then change your password.";
     case "session_not_found":
     case "session_expired":
     case "refresh_token_not_found":

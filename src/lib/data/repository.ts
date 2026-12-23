@@ -33,8 +33,12 @@ import {
   submitJobAssignments,
   submitJobNote,
   submitJobStatus,
+  fetchSettings,
+  submitAccount,
+  submitBusinessProfile,
   submitOnboarding,
 } from "./business.functions";
+import type { AccountInput, BusinessProfileInput, SettingsData, SettingsWriteResult } from "./settings";
 import type { CustomerInput, CustomerWriteResult } from "./customers";
 import type { JobInput, JobWriteResult } from "./jobs";
 import type { JobDetail, JobOptions, JobStatus, ScheduleData } from "./types";
@@ -194,4 +198,16 @@ export async function getDashboard(businessId: string): Promise<DashboardData> {
       ...(item.when ? { day: format(new Date(item.when), "yyyy-MM-dd") } : {}),
     })),
   };
+}
+
+export function getSettings(businessId: string): Promise<SettingsData> {
+  return fetchSettings({ data: { businessId } });
+}
+
+export function updateBusinessProfile(businessId: string, values: BusinessProfileInput): Promise<SettingsWriteResult> {
+  return submitBusinessProfile({ data: { businessId, values } });
+}
+
+export function updateAccount(values: AccountInput): Promise<SettingsWriteResult> {
+  return submitAccount({ data: { values } });
 }

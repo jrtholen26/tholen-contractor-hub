@@ -29,6 +29,8 @@ import {
 import { customerSchema } from "./customers";
 import { JOB_STATUSES, jobSchema, noteSchema } from "./jobs";
 import { requestBaseUrl } from "./invitation-email.server";
+import { accountSchema, businessProfileSchema } from "./settings";
+import { loadSettings, saveAccount, saveBusinessProfile } from "./settings.server";
 import { inviteSchema, invitationTokenSchema, ROLES } from "./team";
 import {
   acceptInvitation,
@@ -237,3 +239,21 @@ export const fetchSchedule = createServerFn({ method: "GET" })
       new Date(data.to).toISOString(),
     ),
   );
+
+export const fetchSettings = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => businessInput.parse(data))
+  .handler(async ({ context, data }) => loadSettings(context.supabase, context.userId, data.businessId));
+
+export const submitBusinessProfile = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => businessInput.extend({ values: businessProfileSchema }).parse(data))
+  .handler(async ({ context, data }) =>
+    saveBusinessProfile(context.supabase, context.userId, data.businessId, data.values),
+  );
+
+/** Takes no person ID: it only ever changes the signed-in person's own details. */
+export const submitAccount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ values: accountSchema }).parse(data))
+  .handler(async ({ context, data }) => saveAccount(context.supabase, context.userId, data.values));

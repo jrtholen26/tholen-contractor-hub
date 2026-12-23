@@ -34,6 +34,21 @@ export const resetPasswordSchema = z
     message: "The passwords don't match.",
   });
 
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, "Enter your current password."),
+    password: newPassword,
+    confirmPassword: z.string().min(1, "Enter your new password again."),
+  })
+  .refine((value) => value.password === value.confirmPassword, {
+    path: ["confirmPassword"],
+    message: "The passwords don't match.",
+  })
+  .refine((value) => value.password !== value.currentPassword, {
+    path: ["password"],
+    message: "Choose a password that is different from your current one.",
+  });
+
 const optionalText = (max: number) => z.string().trim().max(max, `Use ${max} characters or fewer.`);
 
 export const onboardingSchema = z.object({

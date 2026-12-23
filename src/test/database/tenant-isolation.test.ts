@@ -544,12 +544,19 @@ describe.skipIf(!configured)("database: tenant isolation and roles", () => {
     );
   });
 
-  it("business settings: owners only, and no one deletes a business", async () => {
+  it("business settings: owners and office managers only, and no one deletes a business", async () => {
     const rename = (user: TestUser) =>
       user.client.from("businesses").update({ phone: "555-0100" }).eq("id", ids.businessA).select();
-    expect(rows(await rename(users.managerA))).toHaveLength(0);
+    one(await rename(users.managerA));
     expect(rows(await rename(users.fieldA))).toHaveLength(0);
+    expect(rows(await rename(users.ownerB))).toHaveLength(0);
     one(await rename(users.ownerA));
+    expectDenied(
+      await users.managerA.client
+        .from("businesses")
+        .update({ next_job_number: 1 })
+        .eq("id", ids.businessA),
+    );
     expectDenied(
       await users.ownerA.client
         .from("businesses")
