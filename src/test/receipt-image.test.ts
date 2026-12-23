@@ -82,6 +82,18 @@ describe("receipt photo check", () => {
     expect(processReceiptImage(bomb)).toEqual({ ok: false, problem: "dimensions" });
   });
 
+  it("works where Node's Buffer is not a global, as on the published server", () => {
+    const scope = globalThis as { Buffer?: unknown };
+    const saved = scope.Buffer;
+    const photo = makeJpeg(120, 80);
+    delete scope.Buffer;
+    try {
+      expect(processReceiptImage(photo)).toMatchObject({ ok: true, width: 120, height: 80 });
+    } finally {
+      scope.Buffer = saved;
+    }
+  });
+
   it("refuses files over 5 MB", () => {
     const big = new Uint8Array(5 * 1024 * 1024 + 1);
     big.set([0xff, 0xd8, 0xff], 0);
